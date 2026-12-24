@@ -1,0 +1,25 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Android / Gradle
+.gradle/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+local.properties
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
