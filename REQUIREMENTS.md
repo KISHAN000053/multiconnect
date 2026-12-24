@@ -4,9 +4,9 @@ This ledger tracks every core requirement from the MultiConnect specification th
 
 | ID | Area | Plan Section | Code Location | Check | Evidence | Status |
 |---|---|---|---|---|---|---|
-| REQ-01 | Source capture (external app/browser audio & live latency) | §4A | `crates/core/src/source.rs` (trait), platform adapters TBD | Adapter unit & capture smoke tests | — | In Progress (Phase 0) |
-| REQ-02 | Source isolation (host speaker suppression without losing capture) | §4A | Platform `SourceAdapter` implementations TBD | Isolation & mute-retention check | — | Planned |
-| REQ-03 | Integrated local-file player (controlled timeline, subtitles, 350 ms prebuffer) | §4 / §5.1 | Host GStreamer / Android MediaCodec player TBD | Playback & prebuffer seek tests | — | Planned |
+| REQ-01 | Source capture (external app/browser audio & live latency) | §4A | `crates/core/src/source.rs` (trait), `tools/probe-capture/` | Adapter unit & macOS tap probe | `probe-capture` detects Core Audio taps at 48 kHz; IOProc blocked headless by TCC (`BLK-03`) | Phase 0 Probed |
+| REQ-02 | Source isolation (host speaker suppression without losing capture) | §4A | Platform `SourceAdapter` implementations TBD | Isolation & mute-retention check | `CATapMuteBehavior.muted` tap created in `probe-capture`; runtime PCM unverified headless (`BLK-03`) | Phase 0 Probed |
+| REQ-03 | Integrated local-file player (controlled timeline, subtitles, 350 ms prebuffer) | §4 / §5.1 | `tools/probe-media/` (GStreamer `appsink` probe) | Playback & prebuffer seek tests | `appsink` decoded 48 kHz F32LE + RGBA video from `test_clip.mp4` | Phase 0 Probed |
 | REQ-04 | Joining & discovery (mDNS + QR code / manual PIN) | §6 | Discovery module TBD (`mdns-sd`) | LAN discovery & QR join test | — | Planned |
 | REQ-05 | Security (OPAQUE-KE auth, ephemeral QUIC TLS 1.3, offline QR pin) | §6 | Transport/auth module TBD (`opaque-ke`, `quinn`, `rustls`) | Handshake & pin-mismatch rejection tests | — | Planned |
 | REQ-06 | Room placement (guided 4-mark calibration, confidence rejection, manual fallback) | §5.2 | `crates/core/src/calibration.rs` (stubs) | Confidence threshold & fallback unit tests | — | In Progress (Phase 0) |

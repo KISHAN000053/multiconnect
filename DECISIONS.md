@@ -6,7 +6,9 @@
 |---|---|---|
 | Core language | Rust (stable, `edition = "2021"`) | Shared audio timeline, protocol, mixing, calibration, and clock math (`crates/core`) |
 | Desktop UI | Slint | Cross-platform native-feeling UI for Windows, macOS, and Linux |
-| Host media playback | GStreamer | Host-only integrated local-file player (video, audio, subtitles) |
+| Host media playback | GStreamer `1.28.10` (`gstreamer 0.23.7`, `gstreamer-app 0.23.5`) | Host-only integrated local-file player (video, audio, subtitles); `appsink` decode verified |
+| Host audio I/O | `cpal 0.15.3` | Cross-platform audio output; monotonic `OutputStreamTimestamp` verified on macOS 48 kHz stereo f32 |
+| macOS capture (14.2+) | Core Audio Process Taps (`AudioHardwareCreateProcessTap` / `CATapDescription`) | Native per-process tap & mute behavior (`CATapMuteBehavior`); requires GUI `.app` TCC permission |
 | Android client & capture | Kotlin + `MediaCodec` + `AudioTrack` | Native Android playback and API 29+ `AudioPlaybackCapture` |
 | Audio codec | `libopus` | Low-latency 48 kHz Opus frames over QUIC datagrams/streams |
 | Resampling & DSP | `rubato`, `rustfft` | Per-device ±300 ppm drift resampling and FFT-based acoustic mark analysis |

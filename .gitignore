@@ -2,6 +2,10 @@
 target/
 **/*.rs.bk
 
+# Swift
+.build/
+**/.build/
+
 # Android / Gradle
 .gradle/
 build/

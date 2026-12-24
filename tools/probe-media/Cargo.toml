@@ -1,0 +1,11 @@
+[workspace]
+
+[package]
+name = "probe-media"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cpal = "0.15"
+gstreamer = "0.23"
+gstreamer-app = "0.23"

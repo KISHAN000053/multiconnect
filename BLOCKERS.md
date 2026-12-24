@@ -15,3 +15,9 @@
 - **Observed State:** `sdkmanager`, `platform-tools` (37.0.1), `build-tools` (34.0.0, 35.0.0, 36.0.0), and `platforms` (`android-35`, `android-37.0`) are installed, and `cargo-ndk 4.1.2` is installed, but `~/Library/Android/sdk/ndk` is absent.
 - **Impact:** Android Rust cross-compilation via `cargo-ndk` is blocked until an NDK package is installed (e.g. `sdkmanager "ndk;<version>"`).
 - **Workaround / Status:** Host macOS Rust, GStreamer, and core crate development/testing proceed independently.
+
+### BLK-03: macOS Headless Audio Capture TCC Prompt (`kTCCServiceAudioCapture`)
+- **Component:** macOS Core Audio Process Tap IOProc (`tools/probe-capture/`)
+- **Observed State:** `AudioHardwareCreateProcessTap`, `CATapDescription`, and `AudioHardwareCreateAggregateDevice` succeed headless, but `AudioDeviceCreateIOProcIDWithBlock` blocks synchronously in `coreaudiod` while `tccd` issues an interactive `AUTHREQ_PROMPTING` for `kTCCServiceAudioCapture` ("System Audio Recording Only"). `probe-capture` times out cleanly after 5s and reports `TCC_AUDIO_CAPTURE_REQUIRED`.
+- **Impact:** Live PCM sample capture, IOProc timestamp monotonicity, and runtime `canMuteWithoutLosingCapture` verification cannot complete in a headless CLI run.
+- **Workaround / Status:** Requires a GUI `.app` bundle with `NSAudioCaptureUsageDescription` where the user can interactively grant "System Audio Recording Only" permission.
