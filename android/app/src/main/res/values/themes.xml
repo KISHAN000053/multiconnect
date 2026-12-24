@@ -7,6 +7,8 @@
         <item name="android:textColorSecondary">@color/muted_ash</item>
         <item name="colorPrimary">@color/signal_teal</item>
         <item name="colorAccent">@color/signal_teal</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">@color/cinema_obsidian</item>
         <item name="android:navigationBarColor">@color/cinema_obsidian</item>
     </style>

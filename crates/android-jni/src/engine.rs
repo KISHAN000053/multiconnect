@@ -2,6 +2,8 @@ use multiconnect_core::playout::{FrameStatus, JitterBuffer, JitterStats, PushOut
 use multiconnect_core::protocol::{MediaPacket, ProtocolError};
 use multiconnect_core::resampler::{DriftController, LinearDriftResampler, TYPICAL_MAX_DRIFT_PPM};
 use multiconnect_core::session::SessionState;
+use multiconnect_transport::auth::{PakeContext, PakeKeypair, PakeTranscript, verify_proof_ct};
+use multiconnect_transport::control::{read_control_msg, write_control_msg, ControlEnvelope, ControlMessage};
 use multiconnect_transport::invite::OfflineInvite;
 use multiconnect_transport::opus_codec::{OpusDecoder, OpusError};
 use multiconnect_transport::quic::{recv_media_datagram, QuicError, QuicGuestEndpoint};
@@ -87,6 +89,16 @@ pub fn decode_hex_32(hex: &str) -> Option<[u8; 32]> {
         let hi = from_hex_nibble(bytes[i * 2])?;
         let lo = from_hex_nibble(bytes[i * 2 + 1])?;
         out[i] = (hi << 4) | lo;
+    }
+    Some(out)
+}
+
+pub fn decode_hex_16(hex: &str) -> Option<[u8; 16]> {
+    if hex.len() != 32 { return None; }
+    let mut out = [0u8; 16];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = (from_hex_nibble(hex.as_bytes()[i * 2])? << 4)
+            | from_hex_nibble(hex.as_bytes()[i * 2 + 1])?;
     }
     Some(out)
 }
@@ -271,7 +283,12 @@ pub struct GuestTransportHandle {
 }
 
 impl GuestTransportHandle {
-    pub fn connect(server_addr: SocketAddr, fingerprint: [u8; 32]) -> Result<Self, BridgeError> {
+    pub fn connect(
+        server_addr: SocketAddr,
+        fingerprint: [u8; 32],
+        room_id: [u8; 16],
+        code: &str,
+    ) -> Result<Self, BridgeError> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -287,7 +304,40 @@ impl GuestTransportHandle {
         let (endpoint, conn) = runtime.block_on(async {
             let endpoint = QuicGuestEndpoint::bind_and_configure(bind_addr, fingerprint)?;
             let conn = endpoint.connect(server_addr).await?;
-            Ok::<_, QuicError>((endpoint, conn))
+            let (mut send, mut recv) = conn.open_bi().await.map_err(QuicError::Connection)?;
+            let client_kp = PakeKeypair::generate();
+            write_control_msg(&mut send, &ControlEnvelope::new(ControlMessage::Join {
+                guest_name: "Android speaker".to_string(),
+                client_pubkey: client_kp.public,
+                client_nonce: client_kp.nonce,
+                reconnect_token: None,
+            })).await.map_err(|e| QuicError::Io(std::io::Error::other(e.to_string())))?;
+            let challenge = read_control_msg(&mut recv).await
+                .map_err(|e| QuicError::Io(std::io::Error::other(e.to_string())))?;
+            let (host_public, host_nonce) = match challenge.message {
+                ControlMessage::AuthChallenge { host_pubkey, host_nonce } => (host_pubkey, host_nonce),
+                _ => return Err(BridgeError::InvalidParam("host did not send auth challenge")),
+            };
+            let transcript = PakeTranscript {
+                client_public: client_kp.public,
+                host_public,
+                client_nonce: client_kp.nonce,
+                host_nonce,
+            };
+            let ctx = PakeContext { room_id, cert_fingerprint: fingerprint };
+            let (client_proof, expected_host_proof) = client_kp.derive_proofs(host_public, transcript, ctx, code)
+                .map_err(|_| BridgeError::InvalidParam("invalid room code"))?;
+            write_control_msg(&mut send, &ControlEnvelope::new(ControlMessage::AuthProof { client_proof }))
+                .await.map_err(|e| QuicError::Io(std::io::Error::other(e.to_string())))?;
+            let approval = read_control_msg(&mut recv).await
+                .map_err(|e| QuicError::Io(std::io::Error::other(e.to_string())))?;
+            if let ControlMessage::Approve { host_proof, .. } = approval.message {
+                verify_proof_ct(&expected_host_proof, &host_proof)
+                    .map_err(|_| BridgeError::InvalidParam("host proof verification failed"))?;
+            } else {
+                return Err(BridgeError::InvalidParam("host rejected the room join"));
+            }
+            Ok((endpoint, conn))
         })?;
 
         Ok(Self {

@@ -66,6 +66,20 @@ class MainActivity : AppCompatActivity() {
                 showScreen(Screen.HOME)
                 return
             }
+            if (intent.getBooleanExtra(ReceiverService.EXTRA_CONNECTED, false)) {
+                showScreen(Screen.GUEST_PLAYING)
+                textGuestStatus.text = "Connected · waiting for audio"
+                return
+            }
+            if (intent.getBooleanExtra(ReceiverService.EXTRA_AUDIO_ACTIVE, false)) {
+                textGuestStatus.text = getString(R.string.guest_status_playing)
+                return
+            }
+            intent.getStringExtra(ReceiverService.EXTRA_CONNECTION_ERROR)?.let { msg ->
+                showScreen(Screen.JOIN)
+                showRecoveryBanner(msg)
+                return
+            }
             if (intent.hasExtra(ReceiverService.EXTRA_IS_MUTED)) {
                 isMuted = intent.getBooleanExtra(ReceiverService.EXTRA_IS_MUTED, false)
                 updateMuteUi()
@@ -182,8 +196,8 @@ class MainActivity : AppCompatActivity() {
                     joinErrorText.text = "Enter an 8-digit code (e.g. 1234-5678) or scan a host QR."
                     joinErrorText.visibility = View.VISIBLE
                 } else {
-                    joinErrorText.visibility = View.GONE
-                    startGuestSession(addr = "", fp = "", hostName = "Room $digits")
+                    joinErrorText.text = "A code alone cannot locate a room yet. Scan the host QR code while both devices are on the same Wi-Fi."
+                    joinErrorText.visibility = View.VISIBLE
                 }
             }
         }
@@ -310,21 +324,25 @@ class MainActivity : AppCompatActivity() {
             return
         }
         joinErrorText.visibility = View.GONE
-        startGuestSession(parsed.addr, parsed.fingerprintHex, parsed.hostName)
+        startGuestSession(parsed.addr, parsed.fingerprintHex, parsed.roomIdHex, parsed.code, parsed.hostName)
     }
 
-    private fun startGuestSession(addr: String, fp: String, hostName: String) {
+    private fun startGuestSession(addr: String, fp: String, roomIdHex: String, code: String, hostName: String) {
+        if (!NativeBridge.isNativeLoaded) {
+            showRecoveryBanner(NativeBridge.unavailableReason()!!)
+            return
+        }
         currentHostName = hostName
         textSpeakerSlot.text = getString(R.string.guest_slot_default)
         textHostName.text = hostName
         isMuted = false
         updateMuteUi()
-        showScreen(Screen.GUEST_PLAYING)
-
         val svcIntent = Intent(this, ReceiverService::class.java).apply {
             action = ReceiverService.ACTION_START
             putExtra(ReceiverService.EXTRA_ADDR, addr)
             putExtra(ReceiverService.EXTRA_FINGERPRINT, fp)
+            putExtra(ReceiverService.EXTRA_ROOM_ID, roomIdHex)
+            putExtra(ReceiverService.EXTRA_CODE, code)
             putExtra(ReceiverService.EXTRA_HOST_NAME, hostName)
             putExtra(ReceiverService.EXTRA_EPOCH, 1L)
         }

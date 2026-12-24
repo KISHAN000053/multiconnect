@@ -1,6 +1,7 @@
 //! MultiConnect Desktop entry point.
 
 mod state;
+mod room;
 mod ui_bridge;
 
 use std::cell::RefCell;
@@ -19,8 +20,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let app = AppWindow::new()?;
     let state = Rc::new(RefCell::new(DesktopState::default()));
+    let room_host = Rc::new(RefCell::new(None));
 
-    bind_callbacks(&app, Rc::clone(&state));
+    bind_callbacks(&app, Rc::clone(&state), Rc::clone(&room_host));
     sync_state_to_ui(&app, &state.borrow());
 
     let timer = slint::Timer::default();

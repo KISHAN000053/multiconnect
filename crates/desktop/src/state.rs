@@ -216,6 +216,7 @@ pub struct DesktopState {
 
     // Invite state
     pub invite_code_digits: String,
+    pub invite_payload: String,
     pub invite_expiry_secs: u32,
     pub room_locked: bool,
 
@@ -257,6 +258,7 @@ impl Default for DesktopState {
             is_host: true,
             is_demo: false,
             invite_code_digits: "48291047".to_string(),
+            invite_payload: String::new(),
             invite_expiry_secs: 120,
             room_locked: false,
             join_code_input: String::new(),
@@ -588,43 +590,9 @@ pub fn format_mm_ss(total_secs: u32) -> String {
 
 /// Generate a deterministic 21×21 QR-style boolean matrix for offline display.
 pub fn qr_matrix_for_code(code: &str) -> Vec<bool> {
-    const SIZE: usize = 21;
-    let mut grid = vec![false; SIZE * SIZE];
-
-    let mut draw_finder = |ox: usize, oy: usize| {
-        for dy in 0..7 {
-            for dx in 0..7 {
-                let border = dx == 0 || dx == 6 || dy == 0 || dy == 6;
-                let center = (2..=4).contains(&dx) && (2..=4).contains(&dy);
-                grid[(oy + dy) * SIZE + (ox + dx)] = border || center;
-            }
-        }
-    };
-
-    draw_finder(0, 0);
-    draw_finder(SIZE - 7, 0);
-    draw_finder(0, SIZE - 7);
-
-    let seed: u64 = code.bytes().fold(0x9E37_79B9_7F4A_7C15_u64, |acc, b| {
-        acc.wrapping_mul(131).wrapping_add(b as u64)
-    });
-
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let in_tl = x < 8 && y < 8;
-            let in_tr = x >= SIZE - 8 && y < 8;
-            let in_bl = x < 8 && y >= SIZE - 8;
-            if in_tl || in_tr || in_bl {
-                continue;
-            }
-            let hash = seed
-                ^ ((x as u64).wrapping_mul(0x517cc1b727220a95))
-                ^ ((y as u64).wrapping_mul(0x94d049bb133111eb));
-            grid[y * SIZE + x] = (hash.rotate_left(((x + y) % 17) as u32) & 1) == 1;
-        }
-    }
-
-    grid
+    qrcode::QrCode::new(code.as_bytes())
+        .map(|qr| qr.to_colors().iter().map(|c| *c == qrcode::Color::Dark).collect())
+        .unwrap_or_default()
 }
 
 fn mark_instruction(mark: u8) -> &'static str {

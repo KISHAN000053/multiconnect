@@ -17,3 +17,8 @@
 - **Observed State:** `AudioHardwareCreateProcessTap`, `CATapDescription`, and `AudioHardwareCreateAggregateDevice` succeed headless, but `AudioDeviceCreateIOProcIDWithBlock` blocks synchronously in `coreaudiod` while `tccd` issues an interactive `AUTHREQ_PROMPTING` for `kTCCServiceAudioCapture` ("System Audio Recording Only"). `probe-capture` times out cleanly after 5s and reports `TCC_AUDIO_CAPTURE_REQUIRED`.
 - **Impact:** Live PCM sample capture, IOProc timestamp monotonicity, and runtime `canMuteWithoutLosingCapture` verification cannot complete in a headless CLI run.
 - **Workaround / Status:** Requires a GUI `.app` bundle with `NSAudioCaptureUsageDescription` where the user can interactively grant "System Audio Recording Only" permission.
+
+### BLK-04: Real-device and native-APK verification unavailable in this session
+- **Observed State:** `adb` could not start its daemon in the managed environment (`could not install smartsocket listener: Operation not permitted`), and the SDK NDK package could not be installed because its license prompt requires direct user acceptance. The Android Rust targets are installed in an isolated rustup home, but no NDK is present to link them.
+- **Impact:** The debug APK still contains only dependency JNI libraries; it does not contain `libmulticonnect_android_jni.so`. No real Android join, audible sample, measured latency, or acoustic calibration claim can be made.
+- **Workaround / Status:** Run `packaging/build-android.sh` after installing/accepting the NDK license and setting `ANDROID_NDK_HOME`, then install on a physical Android phone. The app now fails closed instead of calling a home-screen launch functional.

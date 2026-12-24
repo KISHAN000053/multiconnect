@@ -69,7 +69,12 @@ object NativeBridge {
 
     external fun nativeGetJitterStats(handle: Long): LongArray?
 
-    external fun nativeConnectGuest(addrStr: String, fingerprintHex: String): Long
+    external fun nativeConnectGuest(
+        addrStr: String,
+        fingerprintHex: String,
+        roomIdHex: String,
+        code: String
+    ): Long
 
     external fun nativeDisconnectGuest(guestHandle: Long)
 
@@ -105,6 +110,9 @@ object NativeBridge {
             error = if (json.isNull("error")) null else json.optString("error")
         )
     }
+
+    fun unavailableReason(): String? = if (isNativeLoaded) null else
+        "This build cannot join a room because its native audio library is not bundled."
 
     fun getJitterStats(handle: Long): JitterStats {
         val arr = nativeGetJitterStats(handle) ?: return JitterStats(0, 0, 0, 0, 0)

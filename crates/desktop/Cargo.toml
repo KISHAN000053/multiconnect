@@ -9,6 +9,11 @@ description = "MultiConnect cross-platform desktop UI (Slint)"
 
 [dependencies]
 slint = { version = "1.19.1", features = ["renderer-software", "accessibility"] }
+multiconnect-core = { path = "../core" }
+multiconnect-transport = { path = "../transport" }
+qrcode = "0.14"
+rand = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "io-util", "net"] }
 
 [build-dependencies]
 slint-build = "1.19.1"

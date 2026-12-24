@@ -43,6 +43,8 @@ class ReceiverService : Service() {
 
         const val EXTRA_ADDR = "addr"
         const val EXTRA_FINGERPRINT = "fingerprint"
+        const val EXTRA_ROOM_ID = "room_id"
+        const val EXTRA_CODE = "code"
         const val EXTRA_HOST_NAME = "host_name"
         const val EXTRA_EPOCH = "epoch"
 
@@ -50,12 +52,15 @@ class ReceiverService : Service() {
         const val EXTRA_IS_MUTED = "is_muted"
         const val EXTRA_RECOVERY_MSG = "recovery_msg"
         const val EXTRA_LEFT = "left"
+        const val EXTRA_CONNECTED = "connected"
+        const val EXTRA_AUDIO_ACTIVE = "audio_active"
+        const val EXTRA_CONNECTION_ERROR = "connection_error"
 
         private const val CHANNEL_ID = "multiconnect_playback"
         private const val NOTIFICATION_ID = 1001
         private const val SAMPLE_RATE = 48_000
         private const val CHANNELS = 2
-        private const val BLOCK_FRAMES = 480 // 10 ms at 48 kHz
+        private const val BLOCK_FRAMES = 240 // 5 ms at 48 kHz
     }
 
     private val running = AtomicBoolean(false)
@@ -145,10 +150,12 @@ class ReceiverService : Service() {
             ACTION_START, null -> {
                 val addr = intent?.getStringExtra(EXTRA_ADDR).orEmpty()
                 val fp = intent?.getStringExtra(EXTRA_FINGERPRINT).orEmpty()
+                val roomId = intent?.getStringExtra(EXTRA_ROOM_ID).orEmpty()
+                val code = intent?.getStringExtra(EXTRA_CODE).orEmpty()
                 val hostName = intent?.getStringExtra(EXTRA_HOST_NAME) ?: "Host"
                 val epoch = intent?.getLongExtra(EXTRA_EPOCH, 1L) ?: 1L
                 startForegroundPlayback(hostName)
-                startWorker(addr, fp, epoch)
+                startWorker(addr, fp, roomId, code, hostName, epoch)
             }
         }
         return START_NOT_STICKY
@@ -168,8 +175,15 @@ class ReceiverService : Service() {
         }
     }
 
-    private fun startWorker(addr: String, fingerprintHex: String, epoch: Long) {
+    private fun startWorker(addr: String, fingerprintHex: String, roomIdHex: String, code: String, hostName: String, epoch: Long) {
         if (running.getAndSet(true)) return
+
+        if (!NativeBridge.isNativeLoaded) {
+            running.set(false)
+            reportConnectionFailure("Native audio library is missing; install a complete APK build.")
+            stopSelf()
+            return
+        }
 
         requestAudioFocus()
         pipelineHandle = NativeBridge.nativeCreatePipeline(
@@ -178,13 +192,28 @@ class ReceiverService : Service() {
             sampleRate = SAMPLE_RATE,
             expectedEpoch = epoch
         )
+        if (pipelineHandle == 0L) {
+            running.set(false)
+            reportConnectionFailure("Could not create the native audio pipeline.")
+            stopSelf()
+            return
+        }
+
+        if (addr.isEmpty() || fingerprintHex.length != 64 || roomIdHex.length != 32 || code.length != 8) {
+            reportConnectionFailure("The host invite is incomplete. Scan the host QR code again.")
+            stopReceiver()
+            stopSelf()
+            return
+        }
+        guestHandle = NativeBridge.nativeConnectGuest(addr, fingerprintHex, roomIdHex, code)
+        if (guestHandle == 0L) {
+            reportConnectionFailure("Could not connect to the host on local Wi-Fi. Check the room is open and both devices share the same network.")
+            stopReceiver()
+            stopSelf()
+            return
+        }
         NativeBridge.nativeTransitionSessionState(pipelineHandle, SessionStateCode.LOBBY)
         NativeBridge.nativeTransitionSessionState(pipelineHandle, SessionStateCode.PRIMING)
-        NativeBridge.nativeTransitionSessionState(pipelineHandle, SessionStateCode.PLAYING)
-
-        if (addr.isNotEmpty() && fingerprintHex.length == 64) {
-            guestHandle = NativeBridge.nativeConnectGuest(addr, fingerprintHex)
-        }
 
         val minBufBytes = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
@@ -211,6 +240,11 @@ class ReceiverService : Service() {
             .build()
         audioTrack = track
         track.play()
+        sendBroadcast(Intent(BROADCAST_STATE).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_CONNECTED, true)
+            putExtra(EXTRA_HOST_NAME, hostName)
+        })
 
         if (guestHandle != 0L) {
             recvThread = thread(name = "mc-quic-recv", isDaemon = true) {
@@ -228,6 +262,7 @@ class ReceiverService : Service() {
             val outBuf = FloatArray(BLOCK_FRAMES * CHANNELS)
             val ts = AudioTimestamp()
             var totalWrittenFrames = 0L
+            var announcedAudio = false
 
             while (running.get()) {
                 if (routeInvalidated.getAndSet(false)) {
@@ -251,6 +286,14 @@ class ReceiverService : Service() {
                 )
 
                 if (written > 0) {
+                    if (!announcedAudio) {
+                        announcedAudio = true
+                        NativeBridge.nativeTransitionSessionState(pipelineHandle, SessionStateCode.PLAYING)
+                        sendBroadcast(Intent(BROADCAST_STATE).apply {
+                            setPackage(packageName)
+                            putExtra(EXTRA_AUDIO_ACTIVE, true)
+                        })
+                    }
                     val targetGain = when {
                         muted.get() || focusPaused.get() -> 0.0f
                         focusDucked.get() -> 0.25f
@@ -297,6 +340,13 @@ class ReceiverService : Service() {
         sendBroadcast(Intent(BROADCAST_STATE).apply {
             setPackage(packageName)
             putExtra(EXTRA_RECOVERY_MSG, reason)
+        })
+    }
+
+    private fun reportConnectionFailure(message: String) {
+        sendBroadcast(Intent(BROADCAST_STATE).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_CONNECTION_ERROR, message)
         })
     }
 

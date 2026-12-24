@@ -35,10 +35,10 @@ export component McButton inherits Rectangle {
     property <bool> is-primary: root.variant == "primary";
     property <bool> is-danger: root.variant == "danger";
 
-    background: !root.enabled ? Tokens.surface :
-        touch.pressed ? (is-primary ? Tokens.teal : is-danger ? Tokens.coral : Tokens.surface-elevated) :
-        touch.has-hover ? (is-primary ? Tokens.teal-hover : is-danger ? #FFA8A0 : Tokens.surface-elevated) :
-        (is-primary ? Tokens.teal : is-danger ? Tokens.coral : Tokens.surface);
+        background: !root.enabled ? Tokens.surface :
+        touch.pressed ? (is-primary ? Tokens.amber : is-danger ? Tokens.coral : Tokens.surface-elevated) :
+        touch.has-hover ? (is-primary ? Tokens.amber-hover : is-danger ? #FFA8A0 : Tokens.surface-elevated) :
+        (is-primary ? Tokens.amber : is-danger ? Tokens.coral : Tokens.surface);
 
     border-width: focus-scope.has-focus ? 2px : (is-primary || is-danger ? 0px : 1px);
     border-color: focus-scope.has-focus ? Tokens.teal : Tokens.border;
@@ -82,7 +82,7 @@ export component McButton inherits Rectangle {
             text: root.label;
             font-size: 14px;
             font-weight: 600;
-            color: (is-primary || is-danger) ? Tokens.teal-ink : Tokens.text-primary;
+            color: is-primary ? Tokens.amber-ink : is-danger ? Tokens.teal-ink : Tokens.text-primary;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -224,6 +224,11 @@ export component TopBar inherits Rectangle {
                 font-weight: 600;
                 color: Tokens.teal;
                 vertical-alignment: center;
+            }
+
+            McBadge {
+                label: "LOCAL ROOM";
+                tone: "teal";
             }
         }
 
@@ -456,7 +461,8 @@ export component GuestListPanel inherits Rectangle {
 
 export component QrMatrix inherits Rectangle {
     in property <[bool]> modules;
-    property <int> grid-size: 21;
+    in property <int> grid-size: 21;
+    property <length> cell-size: 168px / root.grid-size;
 
     width: 184px;
     height: 184px;
@@ -469,10 +475,10 @@ export component QrMatrix inherits Rectangle {
     accessible-label: "Offline LAN QR invite code";
 
     for cell[idx] in root.modules : Rectangle {
-        x: 8px + mod(idx, 21) * 8px;
-        y: 8px + floor(idx / 21) * 8px;
-        width: 8px;
-        height: 8px;
+        x: 8px + mod(idx, root.grid-size) * root.cell-size;
+        y: 8px + floor(idx / root.grid-size) * root.cell-size;
+        width: root.cell-size;
+        height: root.cell-size;
         background: cell ? Tokens.bg : transparent;
     }
 }

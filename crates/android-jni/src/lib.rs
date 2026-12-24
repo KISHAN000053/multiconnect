@@ -1,7 +1,7 @@
 pub mod engine;
 
 use crate::engine::{
-    decode_hex_32, parse_qr_invite_json, push_outcome_to_i32, session_state_from_i32,
+    decode_hex_16, decode_hex_32, parse_qr_invite_json, push_outcome_to_i32, session_state_from_i32,
     session_state_to_i32, GuestTransportHandle, ReceiverPipeline,
 };
 use jni::objects::{JByteArray, JClass, JFloatArray, JLongArray, JString};
@@ -228,6 +228,8 @@ pub extern "system" fn Java_com_multiconnect_receiver_NativeBridge_nativeConnect
     _class: JClass,
     addr_str: JString,
     fingerprint_hex: JString,
+    room_id_hex: JString,
+    code_str: JString,
 ) -> jlong {
     let result = catch_unwind(AssertUnwindSafe(|| {
         let addr_raw: String = match env.get_string(&addr_str) {
@@ -238,13 +240,16 @@ pub extern "system" fn Java_com_multiconnect_receiver_NativeBridge_nativeConnect
             Ok(s) => s.into(),
             Err(_) => return 0,
         };
+        let room_raw: String = match env.get_string(&room_id_hex) { Ok(s) => s.into(), Err(_) => return 0 };
+        let code: String = match env.get_string(&code_str) { Ok(s) => s.into(), Err(_) => return 0 };
         let Ok(addr) = addr_raw.parse::<SocketAddr>() else {
             return 0;
         };
         let Some(fp) = decode_hex_32(&fp_raw) else {
             return 0;
         };
-        match GuestTransportHandle::connect(addr, fp) {
+        let Some(room_id) = decode_hex_16(&room_raw) else { return 0; };
+        match GuestTransportHandle::connect(addr, fp, room_id, &code) {
             Ok(guest) => Box::into_raw(Box::new(guest)) as jlong,
             Err(_) => 0,
         }

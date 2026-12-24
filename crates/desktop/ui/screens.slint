@@ -7,15 +7,57 @@ export component HomeScreen inherits Rectangle {
     callback join-speaker();
     callback try-demo();
 
-    background: Tokens.surface;
-    border-radius: Tokens.radius-md;
-    border-width: 1px;
-    border-color: Tokens.border;
+    background: Tokens.bg;
 
     VerticalLayout {
         padding: Tokens.space-lg;
-        spacing: Tokens.space-lg;
+        spacing: Tokens.space-xl;
         alignment: start;
+
+        Rectangle {
+            width: 100%;
+            height: 178px;
+            background: Tokens.surface-elevated;
+            border-radius: Tokens.radius-lg;
+            border-width: 1px;
+            border-color: Tokens.border;
+
+            HorizontalLayout {
+                padding: Tokens.space-xl;
+                spacing: Tokens.space-xl;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Tokens.space-sm;
+                    Text {
+                        text: "Make the room\nthe cinema.";
+                        font-size: 30px;
+                        font-weight: 700;
+                        color: Tokens.text-primary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "One host. Nearby phones and laptops. Audio stays on your Wi-Fi.";
+                        font-size: 14px;
+                        color: Tokens.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+
+                VerticalLayout {
+                    width: 190px;
+                    spacing: Tokens.space-sm;
+                    alignment: end;
+                    McBadge { label: "LOW-LATENCY ROOM"; tone: "amber"; }
+                    Text {
+                        text: "No accounts\nNo cloud relay";
+                        font-size: 13px;
+                        color: Tokens.text-muted;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+        }
 
         VerticalLayout {
             spacing: Tokens.space-xs;
@@ -37,8 +79,15 @@ export component HomeScreen inherits Rectangle {
         VerticalLayout {
             spacing: Tokens.space-md;
 
+            Text {
+                text: "Start a room";
+                font-size: 15px;
+                font-weight: 700;
+                color: Tokens.text-primary;
+            }
+
             Rectangle {
-                background: Tokens.bg;
+                background: Tokens.surface;
                 border-radius: Tokens.radius-md;
                 border-width: 1px;
                 border-color: Tokens.border;
@@ -65,7 +114,7 @@ export component HomeScreen inherits Rectangle {
                     }
 
                     McButton {
-                        label: "Share what I'm watching";
+                        label: "Share live audio";
                         variant: "primary";
                         clicked => { root.share-external(); }
                     }
@@ -73,7 +122,7 @@ export component HomeScreen inherits Rectangle {
             }
 
             Rectangle {
-                background: Tokens.bg;
+                background: Tokens.surface;
                 border-radius: Tokens.radius-md;
                 border-width: 1px;
                 border-color: Tokens.border;
@@ -100,7 +149,7 @@ export component HomeScreen inherits Rectangle {
                     }
 
                     McButton {
-                        label: "Open a movie";
+                        label: "Open local movie";
                         variant: "secondary";
                         clicked => { root.open-movie(); }
                     }
@@ -112,7 +161,7 @@ export component HomeScreen inherits Rectangle {
 
                 Rectangle {
                     horizontal-stretch: 1;
-                    background: Tokens.bg;
+                    background: Tokens.surface;
                     border-radius: Tokens.radius-md;
                     border-width: 1px;
                     border-color: Tokens.border;
@@ -145,7 +194,7 @@ export component HomeScreen inherits Rectangle {
 
                 Rectangle {
                     horizontal-stretch: 1;
-                    background: Tokens.bg;
+                    background: Tokens.surface;
                     border-radius: Tokens.radius-md;
                     border-width: 1px;
                     border-color: Tokens.border;
@@ -186,14 +235,12 @@ export component InviteScreen inherits Rectangle {
     in property <string> expiry-text;
     in property <bool> room-locked;
     in property <[bool]> qr-modules;
+    in property <int> qr-grid-size: 21;
     callback toggle-lock();
     callback regenerate-code();
     callback continue-to-place();
 
-    background: Tokens.surface;
-    border-radius: Tokens.radius-md;
-    border-width: 1px;
-    border-color: Tokens.border;
+    background: Tokens.bg;
 
     VerticalLayout {
         padding: Tokens.space-lg;
@@ -205,13 +252,13 @@ export component InviteScreen inherits Rectangle {
             VerticalLayout {
                 spacing: 4px;
                 Text {
-                    text: "Invite speakers to this room";
-                    font-size: 20px;
+                    text: "Your room is ready";
+                    font-size: 24px;
                     font-weight: 600;
                     color: Tokens.text-primary;
                 }
                 Text {
-                    text: "Source mode: " + root.source-label;
+                    text: "Scan the code from each speaker device, then approve the room.";
                     font-size: 13px;
                     color: Tokens.text-muted;
                 }
@@ -228,6 +275,7 @@ export component InviteScreen inherits Rectangle {
 
             QrMatrix {
                 modules: root.qr-modules;
+                grid-size: root.qr-grid-size;
             }
 
             VerticalLayout {
@@ -235,7 +283,7 @@ export component InviteScreen inherits Rectangle {
                 alignment: start;
 
                 Text {
-                    text: "8-digit room code";
+                        text: "Scan to join";
                     font-size: 12px;
                     font-weight: 600;
                     color: Tokens.text-muted;
@@ -265,7 +313,7 @@ export component InviteScreen inherits Rectangle {
                 }
 
                 Text {
-                    text: "Friends on the same Wi-Fi can scan the QR code or enter these 8 digits.";
+                        text: "Same Wi-Fi only · " + root.source-label;
                     font-size: 13px;
                     color: Tokens.text-muted;
                     wrap: word-wrap;

@@ -33,6 +33,7 @@ export component AppWindow inherits Window {
     in property <string> expiry-text: "02:00";
     in property <bool> room-locked: false;
     in property <[bool]> qr-modules;
+    in property <int> qr-grid-size: 21;
     in-out property <string> join-code-input: "";
     in property <string> join-error-message: "";
     in property <[DiscoveredRoomItem]> discovered-rooms;
@@ -169,6 +170,7 @@ export component AppWindow inherits Window {
                         expiry-text: root.expiry-text;
                         room-locked: root.room-locked;
                         qr-modules: root.qr-modules;
+                        qr-grid-size: root.qr-grid-size;
                         toggle-lock => { root.toggle-room-lock(); }
                         regenerate-code => { root.regenerate-code(); }
                         continue-to-place => { root.navigate-to(3); }
@@ -260,6 +262,7 @@ export component AppWindow inherits Window {
                         expiry-text: root.expiry-text;
                         room-locked: root.room-locked;
                         qr-modules: root.qr-modules;
+                        qr-grid-size: root.qr-grid-size;
                         toggle-lock => { root.toggle-room-lock(); }
                         regenerate-code => { root.regenerate-code(); }
                         continue-to-place => { root.navigate-to(3); }

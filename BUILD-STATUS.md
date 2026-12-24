@@ -11,7 +11,7 @@
   - `crates/android-jni` (JNI bridge): `3 passed`, clippy clean.
   - `crates/capture` (Platform adapters, delayed viewer, loop guard): `12 passed`, clippy clean.
 - **2-Hour Seeded Impairment Sim** (`cargo run --release -p multiconnect-sim -- --seed 42`):
-  - `345,600,000` samples, `720,000` ticks, `seq_wraps=1`, `max_frames=6133/19200`, `overruns=0`, `resyncs=11`, `rms_error_ms=12.033`, `p99_error_ms=29.562`, `max_resync_ms=150` (`<= 3000 ms` target).
+  - Historical run recorded `overruns=0`; latest rerun on this checkout produced `underruns=2858`, `late_drops=22014`, `overruns=0`, `resyncs=11`, `rms_error_ms=12.033`, `p99_error_ms=29.562`, `max_resync_ms=150`. This remains a seeded simulation, not an acoustic measurement.
 - **Implemented Crates, Apps, Docs & Scaffolds:**
   - Crates: `crates/core`, `crates/transport`, `crates/desktop`, `crates/android-jni`, `crates/capture`
   - Probes & Sim: `tools/probe-capture`, `tools/probe-media`, `tools/sim`
@@ -25,9 +25,16 @@
   - `crates/desktop/target/release/multiconnect-desktop` (`15M`, SHA-256 `85d32e48013c7c6992ca4c477d6d54338f5424b18f2be6a10084791af8580eaa`).
 - **`BLK-01` (GitHub CLI):** **Resolved** (`gh` authenticated as `KISHAN000053`, CI & release workflows active).
 - **`codebase-memory-mcp`:** Indexed `77` files, `1417` nodes, `4817` edges, `0` parse errors.
-- **Host Toolchains Verified:** `gstreamer 1.28.10`, `opus 1.6.1`, `cargo-ndk 4.1.2`, `gradle 9.9.4`, Temurin JDK 17, `adb` (`I2507` & `CRT-NX1` verified).
+- **Host Toolchains Verified:** `gstreamer 1.28.10`, `opus 1.6.1`, `cargo-ndk 4.1.2`, `gradle 9.9.4`, Temurin JDK 17. `adb` was previously used for `I2507` and `CRT-NX1`, but could not start in this managed session.
 
 ## Next Actions
 1. Install Android NDK (`~/Library/Android/sdk/ndk`) + Rust `aarch64-linux-android` stdlib target (`rustup`) to bundle `libmulticonnect_android_jni.so` (`BLK-02`).
 2. Verify live macOS `kTCCServiceAudioCapture` IOProc inside a signed GUI `.app` bundle with `NSAudioCaptureUsageDescription` (`BLK-03`).
 3. Run multi-device LAN/hardware QA across macOS, Windows, Linux, and Android targets.
+
+## 2026-12-24 implementation checkpoint
+- The desktop host now creates a private-interface QUIC room, generates a real `MC1` invite payload, performs the existing PAKE admission exchange, and streams a lawful generated 440 Hz fixture in 5 ms Opus RLD packets. This is a transport fixture, not external movie capture.
+- Android now passes room ID, invite code and certificate pin through JNI, performs the guest control handshake, and refuses to show the speaker screen unless the native pipeline and QUIC connection succeed. The numeric-code-only path is explicitly rejected because it cannot locate a LAN endpoint.
+- The desktop QR is now generated from the complete invite payload using a real QR encoder rather than the previous deterministic placeholder matrix.
+- Verified in this checkout: desktop clippy/tests `9/9`; Android JNI clippy/tests `3/3`; workspace tests `33/33`; capture tests `12/12`; Android Gradle debug compile with Temurin JDK 17; macOS ad-hoc `.app.zip` packaging.
+- Not verified: native Android `.so` inside an APK, a real-device join, captured movie audio, picture-to-sound latency, speaker-to-speaker offset, source-app compatibility, or WAN-blocked packet capture. Do not read this checkpoint as an acoustic or real-device result.

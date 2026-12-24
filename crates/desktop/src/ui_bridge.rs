@@ -8,6 +8,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::state::{
     qr_matrix_for_code, DesktopState, MeasurePhase, RecoverySeverity, Screen, SourceMode,
 };
+use crate::room::RoomHost;
 
 slint::include_modules!();
 
@@ -23,8 +24,10 @@ pub fn sync_state_to_ui(ui: &AppWindow, state: &DesktopState) {
     ui.set_expiry_text(SharedString::from(state.invite_expiry_formatted()));
     ui.set_room_locked(state.room_locked);
 
-    let qr_vec: Vec<bool> = qr_matrix_for_code(&state.invite_code_digits);
+    let qr_vec: Vec<bool> = qr_matrix_for_code(if state.invite_payload.is_empty() { &state.invite_code_digits } else { &state.invite_payload });
     ui.set_qr_modules(ModelRc::new(VecModel::from(qr_vec)));
+    let qr_size = if state.invite_payload.is_empty() { 21 } else { qrcode::QrCode::new(state.invite_payload.as_bytes()).map(|q| q.width() as i32).unwrap_or(21) };
+    ui.set_qr_grid_size(qr_size);
 
     ui.set_join_code_input(SharedString::from(state.join_code_input.as_str()));
     ui.set_join_error_message(SharedString::from(state.join_error.message()));
@@ -80,7 +83,7 @@ pub fn sync_state_to_ui(ui: &AppWindow, state: &DesktopState) {
 }
 
 /// Bind all Slint callbacks to `DesktopState` transitions.
-pub fn bind_callbacks(ui: &AppWindow, state: Rc<RefCell<DesktopState>>) {
+pub fn bind_callbacks(ui: &AppWindow, state: Rc<RefCell<DesktopState>>, room_host: Rc<RefCell<Option<RoomHost>>>) {
     let ui_weak = ui.as_weak();
     let sync = move |s: &DesktopState| {
         if let Some(app) = ui_weak.upgrade() {
@@ -121,20 +124,38 @@ pub fn bind_callbacks(ui: &AppWindow, state: Rc<RefCell<DesktopState>>) {
 
     {
         let st = Rc::clone(&state);
+        let host = Rc::clone(&room_host);
         let sync = sync.clone();
         ui.on_share_external(move || {
             let mut s = st.borrow_mut();
             s.start_share_external();
+            match RoomHost::start("Mac host") {
+                Ok((room, invite)) => {
+                    *host.borrow_mut() = Some(room);
+                    s.invite_code_digits = invite.code;
+                    s.invite_payload = invite.payload;
+                }
+                Err(error) => s.trigger_recovery(RecoverySeverity::Error, &format!("Could not open a LAN room: {error}"), "Dismiss"),
+            }
             sync(&s);
         });
     }
 
     {
         let st = Rc::clone(&state);
+        let host = Rc::clone(&room_host);
         let sync = sync.clone();
         ui.on_open_movie(move || {
             let mut s = st.borrow_mut();
             s.start_open_movie();
+            match RoomHost::start("Mac host") {
+                Ok((room, invite)) => {
+                    *host.borrow_mut() = Some(room);
+                    s.invite_code_digits = invite.code;
+                    s.invite_payload = invite.payload;
+                }
+                Err(error) => s.trigger_recovery(RecoverySeverity::Error, &format!("Could not open a LAN room: {error}"), "Dismiss"),
+            }
             sync(&s);
         });
     }
@@ -426,7 +447,7 @@ mod tests {
 
         let app = AppWindow::new().expect("create AppWindow");
         let state = Rc::new(RefCell::new(DesktopState::default()));
-        bind_callbacks(&app, Rc::clone(&state));
+        bind_callbacks(&app, Rc::clone(&state), Rc::new(RefCell::new(None)));
         sync_state_to_ui(&app, &state.borrow());
 
         let mut frame = vec![PremultipliedRgbaColor::default(); 1280 * 800];
@@ -434,13 +455,13 @@ mod tests {
             renderer.render(&mut frame, 1280);
         });
 
-        // Verify background (#111416) and raised/accent colors both appear in the rendered frame.
+        // Verify the current cinema background and raised/accent colors appear in the rendered frame.
         let has_obsidian = frame
             .iter()
-            .any(|p| p.red == 0x11 && p.green == 0x14 && p.blue == 0x16);
+            .any(|p| p.red == 0x0B && p.green == 0x0F && p.blue == 0x10);
         let has_teal = frame
             .iter()
-            .any(|p| p.red == 0x72 && p.green == 0xE5 && p.blue == 0xC4);
+            .any(|p| p.red == 0xF6 && p.green == 0xB8 && p.blue == 0x4B);
         assert!(has_obsidian, "expected #111416 background pixels");
         assert!(has_teal, "expected #72E5C4 teal primary action pixels");
 
@@ -455,7 +476,7 @@ mod tests {
         });
         let compact_has_teal = compact_frame
             .iter()
-            .any(|p| p.red == 0x72 && p.green == 0xE5 && p.blue == 0xC4);
+            .any(|p| p.red == 0xF6 && p.green == 0xB8 && p.blue == 0x4B);
         assert!(
             compact_has_teal,
             "expected #72E5C4 pixels in compact stacked layout"

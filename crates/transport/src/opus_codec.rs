@@ -2,7 +2,7 @@ use std::ffi::{c_float, c_int, c_uchar, c_void};
 use thiserror::Error;
 
 const OPUS_OK: c_int = 0;
-const OPUS_APPLICATION_AUDIO: c_int = 2049;
+const OPUS_APPLICATION_RESTRICTED_LOWDELAY: c_int = 2051;
 const OPUS_SET_BITRATE_REQUEST: c_int = 4002;
 
 #[repr(C)]
@@ -74,7 +74,7 @@ impl OpusEncoder {
             opus_encoder_create(
                 sample_rate as i32,
                 channels as c_int,
-                OPUS_APPLICATION_AUDIO,
+                OPUS_APPLICATION_RESTRICTED_LOWDELAY,
                 &mut err,
             )
         };
