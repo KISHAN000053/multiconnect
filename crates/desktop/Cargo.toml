@@ -1,0 +1,14 @@
+[package]
+name = "multiconnect-desktop"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "MultiConnect cross-platform desktop UI (Slint)"
+
+[workspace]
+
+[dependencies]
+slint = { version = "1.19.1", features = ["renderer-software", "accessibility"] }
+
+[build-dependencies]
+slint-build = "1.19.1"

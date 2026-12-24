@@ -1,0 +1,478 @@
+import { Tokens } from "tokens.slint";
+
+export struct GuestItem {
+    id: int,
+    number: int,
+    name: string,
+    role: string,
+    verification: string, // "Verified" | "Uncertain" | "Connecting"
+    offset-ms: int,
+    muted: bool,
+    x-norm: float,
+    y-norm: float,
+}
+
+export struct DiscoveredRoomItem {
+    name: string,
+    host: string,
+    code-hint: string,
+    locked: bool,
+    guest-count: int,
+}
+
+export component McButton inherits Rectangle {
+    in property <string> label;
+    in property <string> variant: "secondary"; // "primary" | "secondary" | "danger"
+    in property <bool> enabled: true;
+    in property <string> accessible-hint: "";
+    callback clicked();
+
+    min-height: 40px;
+    min-width: 96px;
+    border-radius: Tokens.radius-sm;
+    opacity: root.enabled ? 1.0 : 0.48;
+
+    property <bool> is-primary: root.variant == "primary";
+    property <bool> is-danger: root.variant == "danger";
+
+    background: !root.enabled ? Tokens.surface :
+        touch.pressed ? (is-primary ? Tokens.teal : is-danger ? Tokens.coral : Tokens.surface-elevated) :
+        touch.has-hover ? (is-primary ? Tokens.teal-hover : is-danger ? #FFA8A0 : Tokens.surface-elevated) :
+        (is-primary ? Tokens.teal : is-danger ? Tokens.coral : Tokens.surface);
+
+    border-width: focus-scope.has-focus ? 2px : (is-primary || is-danger ? 0px : 1px);
+    border-color: focus-scope.has-focus ? Tokens.teal : Tokens.border;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.accessible-hint;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) { root.clicked(); }
+    }
+
+    focus-scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (root.enabled && (event.text == " " || event.text == "\n")) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            focus-scope.focus();
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Tokens.space-md;
+        padding-right: Tokens.space-md;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: 14px;
+            font-weight: 600;
+            color: (is-primary || is-danger) ? Tokens.teal-ink : Tokens.text-primary;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component McBadge inherits Rectangle {
+    in property <string> label;
+    in property <string> tone: "neutral"; // "teal" | "amber" | "coral" | "neutral"
+
+    border-radius: Tokens.radius-pill;
+    height: 24px;
+    border-width: 1px;
+    border-color: tone == "teal" ? Tokens.teal :
+                  tone == "amber" ? Tokens.amber :
+                  tone == "coral" ? Tokens.coral : Tokens.border;
+    background: tone == "teal" ? Tokens.teal-tint :
+                tone == "amber" ? Tokens.amber-tint :
+                tone == "coral" ? Tokens.coral-tint : Tokens.surface-elevated;
+
+    accessible-role: text;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 600;
+            color: tone == "teal" ? Tokens.teal :
+                   tone == "amber" ? Tokens.amber :
+                   tone == "coral" ? Tokens.coral : Tokens.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component McTextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <bool> has-error: false;
+    in property <string> accessible-name: "Text input";
+    callback edited(string);
+    callback accepted(string);
+
+    height: 44px;
+    border-radius: Tokens.radius-sm;
+    background: Tokens.bg;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: root.has-error ? Tokens.coral :
+                  input.has-focus ? Tokens.teal : Tokens.border;
+
+    accessible-role: text-input;
+    accessible-label: root.accessible-name;
+    accessible-value: root.text;
+
+    TouchArea {
+        clicked => { input.focus(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: stretch;
+
+        Rectangle {
+            if (root.text == "") : Text {
+                text: root.placeholder;
+                color: Tokens.text-muted;
+                font-size: 15px;
+                vertical-alignment: center;
+                x: 0px;
+                width: 100%;
+                height: 100%;
+            }
+
+            input := TextInput {
+                accessible-role: none;
+                text <=> root.text;
+                color: Tokens.text-primary;
+                font-size: 16px;
+                font-weight: 600;
+                letter-spacing: 1px;
+                vertical-alignment: center;
+                single-line: true;
+                width: 100%;
+                height: 100%;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    in property <string> screen-title;
+    in property <string> room-code: "";
+    in property <string> expiry-text: "";
+    in property <bool> room-locked: false;
+    in property <bool> show-room-chip: false;
+    in property <bool> show-home-action: false;
+    callback go-home();
+
+    height: Tokens.top-bar-height;
+    background: Tokens.surface;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    HorizontalLayout {
+        padding-left: Tokens.space-lg;
+        padding-right: Tokens.space-lg;
+        spacing: Tokens.space-md;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: Tokens.space-md;
+            alignment: start;
+
+            Text {
+                text: "MultiConnect";
+                font-size: 17px;
+                font-weight: 700;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 1px;
+                height: 20px;
+                background: Tokens.border;
+            }
+
+            Text {
+                text: root.screen-title;
+                font-size: 14px;
+                font-weight: 600;
+                color: Tokens.teal;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-sm;
+            alignment: end;
+
+            if (root.show-room-chip) : McBadge {
+                label: root.room-locked
+                    ? "Room " + root.room-code + " · Locked"
+                    : "Room " + root.room-code + " · " + root.expiry-text;
+                tone: root.room-locked ? "amber" : "teal";
+            }
+
+            if (root.show-home-action) : McButton {
+                label: "Home";
+                variant: "secondary";
+                accessible-hint: "Return to the MultiConnect start screen";
+                clicked => { root.go-home(); }
+            }
+        }
+    }
+}
+
+export component RecoveryBanner inherits Rectangle {
+    in property <bool> active: false;
+    in property <bool> is-error: false;
+    in property <string> message: "";
+    in property <string> action-label: "Retry";
+    callback retry();
+    callback dismiss();
+
+    visible: root.active;
+    height: root.active ? 52px : 0px;
+    border-radius: Tokens.radius-sm;
+    border-width: 1px;
+    border-color: root.is-error ? Tokens.coral : Tokens.amber;
+    background: root.is-error ? Tokens.coral-tint : Tokens.amber-tint;
+
+    accessible-role: text;
+    accessible-label: (root.is-error ? "Error: " : "Recovery notice: ") + root.message;
+
+    if (root.active) : HorizontalLayout {
+        padding-left: Tokens.space-md;
+        padding-right: Tokens.space-md;
+        spacing: Tokens.space-md;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: Tokens.space-sm;
+            alignment: start;
+
+            McBadge {
+                label: root.is-error ? "Connection issue" : "Sync recovery";
+                tone: root.is-error ? "coral" : "amber";
+            }
+
+            Text {
+                text: root.message;
+                font-size: 13px;
+                color: Tokens.text-primary;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-sm;
+            alignment: end;
+
+            McButton {
+                label: root.action-label;
+                variant: "primary";
+                clicked => { root.retry(); }
+            }
+
+            McButton {
+                label: "Dismiss";
+                variant: "secondary";
+                clicked => { root.dismiss(); }
+            }
+        }
+    }
+}
+
+export component GuestListPanel inherits Rectangle {
+    in property <[GuestItem]> guests;
+    in property <int> selected-guest-id: -1;
+    in property <bool> allow-role-cycle: true;
+    callback select-guest(int);
+    callback cycle-role(int);
+    callback toggle-mute(int);
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-md;
+        spacing: Tokens.space-sm;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: "Speakers (" + root.guests.length + ")";
+                font-size: 16px;
+                font-weight: 600;
+                color: Tokens.text-primary;
+            }
+            Text {
+                text: "48 kHz LAN";
+                font-size: 12px;
+                font-weight: 600;
+                color: Tokens.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Tokens.border;
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: guest-col.preferred-height;
+
+            guest-col := VerticalLayout {
+                spacing: Tokens.space-sm;
+                alignment: start;
+
+                for g in root.guests : Rectangle {
+                    border-radius: Tokens.radius-sm;
+                    border-width: 1px;
+                    border-color: g.id == root.selected-guest-id ? Tokens.teal : Tokens.border;
+                    background: g.id == root.selected-guest-id ? Tokens.surface-elevated : Tokens.bg;
+
+                    accessible-role: list-item;
+                    accessible-label: "Speaker " + g.number + ", " + g.name + ", role " + g.role + ", status " + g.verification;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+
+                        HorizontalLayout {
+                            spacing: Tokens.space-sm;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: Tokens.space-sm;
+                                alignment: start;
+
+                                Rectangle {
+                                    width: 24px;
+                                    height: 24px;
+                                    border-radius: 12px;
+                                    background: g.id == root.selected-guest-id ? Tokens.teal : Tokens.surface-elevated;
+
+                                    Text {
+                                        text: g.number;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        color: g.id == root.selected-guest-id ? Tokens.teal-ink : Tokens.text-primary;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                Text {
+                                    text: g.name;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: Tokens.text-primary;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            McBadge {
+                                label: g.verification;
+                                tone: g.verification == "Verified" ? "teal" :
+                                      g.verification == "Uncertain" ? "amber" : "neutral";
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: Tokens.space-sm;
+                            alignment: space-between;
+
+                            Text {
+                                text: g.role + " · " + (g.offset-ms >= 0 ? "+" : "") + g.offset-ms + " ms";
+                                font-size: 12px;
+                                color: Tokens.text-muted;
+                                vertical-alignment: center;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                if (root.allow-role-cycle) : McButton {
+                                    label: "Role";
+                                    variant: "secondary";
+                                    min-width: 56px;
+                                    min-height: 30px;
+                                    accessible-hint: "Cycle spatial role for " + g.name;
+                                    clicked => {
+                                        root.select-guest(g.id);
+                                        root.cycle-role(g.id);
+                                    }
+                                }
+                                McButton {
+                                    label: g.muted ? "Unmute" : "Mute";
+                                    variant: g.muted ? "danger" : "secondary";
+                                    min-width: 64px;
+                                    min-height: 30px;
+                                    accessible-hint: (g.muted ? "Unmute " : "Mute ") + g.name;
+                                    clicked => {
+                                        root.select-guest(g.id);
+                                        root.toggle-mute(g.id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component QrMatrix inherits Rectangle {
+    in property <[bool]> modules;
+    property <int> grid-size: 21;
+
+    width: 184px;
+    height: 184px;
+    border-radius: Tokens.radius-sm;
+    background: Tokens.text-primary;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    accessible-role: image;
+    accessible-label: "Offline LAN QR invite code";
+
+    for cell[idx] in root.modules : Rectangle {
+        x: 8px + mod(idx, 21) * 8px;
+        y: 8px + floor(idx / 21) * 8px;
+        width: 8px;
+        height: 8px;
+        background: cell ? Tokens.bg : transparent;
+    }
+}

@@ -1,0 +1,996 @@
+import { Tokens } from "tokens.slint";
+import { McButton, McBadge, McTextField, QrMatrix, GuestItem, DiscoveredRoomItem } from "components.slint";
+
+export component HomeScreen inherits Rectangle {
+    callback share-external();
+    callback open-movie();
+    callback join-speaker();
+    callback try-demo();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-lg;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: Tokens.space-xs;
+            Text {
+                text: "Turn nearby laptops and phones into room speakers";
+                font-size: 20px;
+                font-weight: 600;
+                color: Tokens.text-primary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Local Wi-Fi or phone hotspot only. No cloud accounts, no internet required.";
+                font-size: 14px;
+                color: Tokens.text-muted;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            spacing: Tokens.space-md;
+
+            Rectangle {
+                background: Tokens.bg;
+                border-radius: Tokens.radius-md;
+                border-width: 1px;
+                border-color: Tokens.border;
+
+                HorizontalLayout {
+                    padding: Tokens.space-md;
+                    spacing: Tokens.space-md;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: "Share what I'm watching";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                        }
+                        Text {
+                            text: "Stream live audio from a browser tab or media app on this computer.";
+                            font-size: 13px;
+                            color: Tokens.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    McButton {
+                        label: "Share what I'm watching";
+                        variant: "primary";
+                        clicked => { root.share-external(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                background: Tokens.bg;
+                border-radius: Tokens.radius-md;
+                border-width: 1px;
+                border-color: Tokens.border;
+
+                HorizontalLayout {
+                    padding: Tokens.space-md;
+                    spacing: Tokens.space-md;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: "Open a movie";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                        }
+                        Text {
+                            text: "Play a local video file with subtitles and a 350 ms sync prebuffer.";
+                            font-size: 13px;
+                            color: Tokens.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    McButton {
+                        label: "Open a movie";
+                        variant: "secondary";
+                        clicked => { root.open-movie(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-md;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Tokens.bg;
+                    border-radius: Tokens.radius-md;
+                    border-width: 1px;
+                    border-color: Tokens.border;
+
+                    VerticalLayout {
+                        padding: Tokens.space-md;
+                        spacing: Tokens.space-sm;
+                        Text {
+                            text: "Join as speaker";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                        }
+                        Text {
+                            text: "Connect this laptop to a friend's room using a code or LAN discovery.";
+                            font-size: 13px;
+                            color: Tokens.text-muted;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            McButton {
+                                label: "Join as speaker";
+                                variant: "secondary";
+                                clicked => { root.join-speaker(); }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Tokens.bg;
+                    border-radius: Tokens.radius-md;
+                    border-width: 1px;
+                    border-color: Tokens.border;
+
+                    VerticalLayout {
+                        padding: Tokens.space-md;
+                        spacing: Tokens.space-sm;
+                        Text {
+                            text: "Try a demo";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                        }
+                        Text {
+                            text: "Preview room placement, 4-mark calibration, and sound check offline.";
+                            font-size: 13px;
+                            color: Tokens.text-muted;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            McButton {
+                                label: "Try a demo";
+                                variant: "secondary";
+                                clicked => { root.try-demo(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component InviteScreen inherits Rectangle {
+    in property <string> source-label;
+    in property <string> grouped-code;
+    in property <string> expiry-text;
+    in property <bool> room-locked;
+    in property <[bool]> qr-modules;
+    callback toggle-lock();
+    callback regenerate-code();
+    callback continue-to-place();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-lg;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Invite speakers to this room";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: "Source mode: " + root.source-label;
+                    font-size: 13px;
+                    color: Tokens.text-muted;
+                }
+            }
+            McBadge {
+                label: root.room-locked ? "Room locked" : "Expires in " + root.expiry-text;
+                tone: root.room-locked ? "amber" : "teal";
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-lg;
+            alignment: start;
+
+            QrMatrix {
+                modules: root.qr-modules;
+            }
+
+            VerticalLayout {
+                spacing: Tokens.space-md;
+                alignment: start;
+
+                Text {
+                    text: "8-digit room code";
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Tokens.text-muted;
+                }
+
+                Rectangle {
+                    background: Tokens.bg;
+                    border-radius: Tokens.radius-sm;
+                    border-width: 1px;
+                    border-color: Tokens.border;
+                    height: 56px;
+
+                    HorizontalLayout {
+                        padding-left: Tokens.space-md;
+                        padding-right: Tokens.space-md;
+                        Text {
+                            text: root.grouped-code;
+                            font-size: 26px;
+                            font-weight: 700;
+                            letter-spacing: 2px;
+                            color: Tokens.teal;
+                            vertical-alignment: center;
+                            accessible-role: text;
+                            accessible-label: "Room invite code " + root.grouped-code;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Friends on the same Wi-Fi can scan the QR code or enter these 8 digits.";
+                    font-size: 13px;
+                    color: Tokens.text-muted;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: Tokens.space-sm;
+                    McButton {
+                        label: root.room-locked ? "Unlock room" : "Lock room";
+                        variant: root.room-locked ? "primary" : "secondary";
+                        clicked => { root.toggle-lock(); }
+                    }
+                    McButton {
+                        label: "New code";
+                        variant: "secondary";
+                        clicked => { root.regenerate-code(); }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            McButton {
+                label: "Continue to placement";
+                variant: "primary";
+                clicked => { root.continue-to-place(); }
+            }
+        }
+    }
+}
+
+export component JoinScreen inherits Rectangle {
+    in-out property <string> code-input;
+    in property <string> error-message;
+    in property <[DiscoveredRoomItem]> discovered-rooms;
+    callback submit-code(string);
+    callback select-room(int);
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-md;
+        alignment: start;
+
+        Text {
+            text: "Join as a speaker";
+            font-size: 20px;
+            font-weight: 600;
+            color: Tokens.text-primary;
+        }
+
+        VerticalLayout {
+            spacing: Tokens.space-xs;
+            Text {
+                text: "Enter 8-digit room code";
+                font-size: 12px;
+                font-weight: 600;
+                color: Tokens.text-muted;
+            }
+            HorizontalLayout {
+                spacing: Tokens.space-sm;
+                McTextField {
+                    horizontal-stretch: 1;
+                    text <=> root.code-input;
+                    placeholder: "4829-1047";
+                    has-error: root.error-message != "";
+                    accessible-name: "8-digit room code";
+                    accepted(val) => { root.submit-code(val); }
+                }
+                McButton {
+                    label: "Join room";
+                    variant: "primary";
+                    clicked => { root.submit-code(root.code-input); }
+                }
+            }
+        }
+
+        if (root.error-message != "") : Rectangle {
+            border-radius: Tokens.radius-sm;
+            border-width: 1px;
+            border-color: Tokens.coral;
+            background: Tokens.coral-tint;
+            accessible-role: text;
+            accessible-label: "Join error: " + root.error-message;
+
+            HorizontalLayout {
+                padding: 10px;
+                spacing: Tokens.space-sm;
+                McBadge { label: "Unable to join"; tone: "coral"; }
+                Text {
+                    text: root.error-message;
+                    font-size: 13px;
+                    color: Tokens.text-primary;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        Text {
+            text: "Rooms on this Wi-Fi";
+            font-size: 14px;
+            font-weight: 600;
+            color: Tokens.text-primary;
+        }
+
+        VerticalLayout {
+            spacing: Tokens.space-sm;
+            for room[idx] in root.discovered-rooms : Rectangle {
+                background: Tokens.bg;
+                border-radius: Tokens.radius-sm;
+                border-width: 1px;
+                border-color: Tokens.border;
+
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: Tokens.space-md;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: room.name;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                        }
+                        Text {
+                            text: room.host + " · " + room.guest-count + " speakers";
+                            font-size: 12px;
+                            color: Tokens.text-muted;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Tokens.space-sm;
+                        if (room.locked) : McBadge { label: "Locked"; tone: "amber"; }
+                        McButton {
+                            label: room.locked ? "Locked" : "Join";
+                            variant: room.locked ? "secondary" : "primary";
+                            clicked => { root.select-room(idx); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component PlaceScreen inherits Rectangle {
+    in property <[GuestItem]> guests;
+    in property <int> selected-guest-id;
+    callback select-guest(int);
+    callback cycle-role(int);
+    callback start-measure();
+    callback skip-to-sound-check();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-md;
+        alignment: stretch;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Place speakers around the seat";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: "Verify device positions relative to the screen and seating direction.";
+                    font-size: 13px;
+                    color: Tokens.text-muted;
+                }
+            }
+        }
+
+        // Spatial Room Map: Screen top, Seat arrow middle, numbered devices
+        map := Rectangle {
+            vertical-stretch: 1;
+            min-height: 220px;
+            background: Tokens.bg;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: Tokens.border;
+
+            // Screen at top
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 14px;
+                width: 200px;
+                height: 28px;
+                border-radius: Tokens.radius-sm;
+                background: Tokens.surface-elevated;
+                border-width: 1px;
+                border-color: Tokens.teal;
+
+                Text {
+                    text: "SCREEN";
+                    font-size: 12px;
+                    font-weight: 700;
+                    letter-spacing: 2px;
+                    color: Tokens.teal;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Seat arrow in middle
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2 + 12px;
+                width: 96px;
+                height: 44px;
+                border-radius: Tokens.radius-pill;
+                background: Tokens.surface;
+                border-width: 1px;
+                border-color: Tokens.border;
+
+                Text {
+                    text: "▲ SEAT";
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: Tokens.text-primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Numbered speaker nodes
+            for g in root.guests : Rectangle {
+                x: clamp(g.x-norm * (parent.width - 110px) + 12px, 12px, parent.width - 118px);
+                y: clamp(g.y-norm * (parent.height - 64px) + 28px, 46px, parent.height - 46px);
+                width: 104px;
+                height: 36px;
+                border-radius: Tokens.radius-pill;
+                background: g.id == root.selected-guest-id ? Tokens.teal : Tokens.surface;
+                border-width: 1px;
+                border-color: g.id == root.selected-guest-id ? Tokens.teal : Tokens.border;
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.select-guest(g.id);
+                        root.cycle-role(g.id);
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    alignment: center;
+                    Text {
+                        text: "#" + g.number;
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: g.id == root.selected-guest-id ? Tokens.teal-ink : Tokens.teal;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: g.role;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: g.id == root.selected-guest-id ? Tokens.teal-ink : Tokens.text-primary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        // Equivalent accessible list for screen-reader and keyboard parity
+        VerticalLayout {
+            spacing: 6px;
+            accessible-role: list;
+            accessible-label: "Placed speakers list";
+
+            for g in root.guests : Rectangle {
+                height: 36px;
+                border-radius: Tokens.radius-sm;
+                background: Tokens.bg;
+                border-width: 1px;
+                border-color: g.id == root.selected-guest-id ? Tokens.teal : Tokens.border;
+
+                accessible-role: list-item;
+                accessible-label: "Device " + g.number + ", " + g.name + ", assigned " + g.role;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 8px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "#" + g.number + " " + g.name + " — " + g.role;
+                        font-size: 13px;
+                        color: Tokens.text-primary;
+                        vertical-alignment: center;
+                    }
+
+                    McButton {
+                        label: "Change role";
+                        variant: "secondary";
+                        min-height: 28px;
+                        clicked => {
+                            root.select-guest(g.id);
+                            root.cycle-role(g.id);
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-sm;
+            alignment: end;
+            McButton {
+                label: "Skip to sound check";
+                variant: "secondary";
+                clicked => { root.skip-to-sound-check(); }
+            }
+            McButton {
+                label: "Measure room (4 marks)";
+                variant: "primary";
+                clicked => { root.start-measure(); }
+            }
+        }
+    }
+}
+
+export component MeasureScreen inherits Rectangle {
+    in property <int> mark-number;
+    in property <bool> playing-chirp;
+    in property <string> instruction;
+    callback ready-clicked();
+    callback stop-sounds-clicked();
+    callback skip-manual-clicked();
+    callback complete-mark(bool);
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-lg;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: "Measure room";
+                font-size: 20px;
+                font-weight: 600;
+                color: Tokens.text-primary;
+            }
+            McBadge {
+                label: "Mark " + root.mark-number + " of 4";
+                tone: "teal";
+            }
+        }
+
+        Rectangle {
+            background: Tokens.bg;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: root.playing-chirp ? Tokens.teal : Tokens.border;
+
+            VerticalLayout {
+                padding: Tokens.space-lg;
+                spacing: Tokens.space-md;
+
+                Text {
+                    text: root.instruction;
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: Tokens.space-sm;
+                    alignment: start;
+
+                    McButton {
+                        label: "I'm ready";
+                        variant: "primary";
+                        enabled: !root.playing-chirp;
+                        clicked => { root.ready-clicked(); }
+                    }
+                    McButton {
+                        label: "Stop sounds";
+                        variant: "danger";
+                        enabled: root.playing-chirp;
+                        clicked => { root.stop-sounds-clicked(); }
+                    }
+                    McButton {
+                        label: "Skip to manual";
+                        variant: "secondary";
+                        clicked => { root.skip-manual-clicked(); }
+                    }
+                }
+
+                if (root.playing-chirp) : HorizontalLayout {
+                    spacing: Tokens.space-sm;
+                    alignment: start;
+                    McButton {
+                        label: "Record clean mark";
+                        variant: "secondary";
+                        clicked => { root.complete-mark(true); }
+                    }
+                    McButton {
+                        label: "Flag noisy mark";
+                        variant: "secondary";
+                        clicked => { root.complete-mark(false); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SoundCheckScreen inherits Rectangle {
+    in property <[GuestItem]> guests;
+    callback fine-tune(int, int);
+    callback start-playing();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-md;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Sound check";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: "Review alignment confidence and fine-tune timing if any speaker sounds echoed.";
+                    font-size: 13px;
+                    color: Tokens.text-muted;
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: Tokens.space-sm;
+            for g in root.guests : Rectangle {
+                background: Tokens.bg;
+                border-radius: Tokens.radius-sm;
+                border-width: 1px;
+                border-color: g.verification == "Uncertain" ? Tokens.amber : Tokens.border;
+
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: Tokens.space-md;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: Tokens.space-sm;
+                        McBadge {
+                            label: "#" + g.number + " " + g.role;
+                            tone: "neutral";
+                        }
+                        Text {
+                            text: g.name;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: Tokens.text-primary;
+                            vertical-alignment: center;
+                        }
+                        McBadge {
+                            label: g.verification;
+                            tone: g.verification == "Verified" ? "teal" : "amber";
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Tokens.space-sm;
+                        Text {
+                            text: (g.offset-ms >= 0 ? "+" : "") + g.offset-ms + " ms";
+                            font-size: 13px;
+                            font-weight: 700;
+                            color: Tokens.text-primary;
+                            vertical-alignment: center;
+                        }
+                        McButton {
+                            label: "Fine tune -5 ms";
+                            variant: "secondary";
+                            min-height: 32px;
+                            clicked => { root.fine-tune(g.id, -5); }
+                        }
+                        McButton {
+                            label: "Fine tune +5 ms";
+                            variant: "secondary";
+                            min-height: 32px;
+                            clicked => { root.fine-tune(g.id, 5); }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            McButton {
+                label: "Start playing";
+                variant: "primary";
+                clicked => { root.start-playing(); }
+            }
+        }
+    }
+}
+
+export component NowPlayingScreen inherits Rectangle {
+    in property <bool> is-local-movie;
+    in property <string> movie-title;
+    in property <string> external-app-name;
+    in property <bool> local-playing;
+    in property <string> time-text;
+    callback toggle-play-pause();
+    callback seek-delta(int);
+    callback stop-sharing();
+    callback simulate-recovery();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-lg;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Now playing";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: root.is-local-movie ? root.movie-title : root.external-app-name;
+                    font-size: 14px;
+                    color: Tokens.text-muted;
+                }
+            }
+            McBadge {
+                label: root.is-local-movie ? "Local movie · 350 ms prebuffer" : "Live capture";
+                tone: "teal";
+            }
+        }
+
+        if (root.is-local-movie) : Rectangle {
+            background: Tokens.bg;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: Tokens.border;
+
+            VerticalLayout {
+                padding: Tokens.space-lg;
+                spacing: Tokens.space-md;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: root.local-playing ? "Playing synchronized across room" : "Paused";
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Tokens.text-primary;
+                    }
+                    Text {
+                        text: root.time-text;
+                        font-size: 15px;
+                        font-weight: 700;
+                        color: Tokens.teal;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Tokens.space-sm;
+                    alignment: start;
+                    McButton {
+                        label: "-10s (←)";
+                        variant: "secondary";
+                        clicked => { root.seek-delta(-10); }
+                    }
+                    McButton {
+                        label: root.local-playing ? "Pause (Space)" : "Play (Space)";
+                        variant: "primary";
+                        clicked => { root.toggle-play-pause(); }
+                    }
+                    McButton {
+                        label: "+10s (→)";
+                        variant: "secondary";
+                        clicked => { root.seek-delta(10); }
+                    }
+                }
+            }
+        }
+
+        if (!root.is-local-movie) : Rectangle {
+            background: Tokens.bg;
+            border-radius: Tokens.radius-md;
+            border-width: 1px;
+            border-color: Tokens.border;
+
+            VerticalLayout {
+                padding: Tokens.space-lg;
+                spacing: Tokens.space-sm;
+
+                Text {
+                    text: "Playback controls are in your source app";
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: "Use play, pause, and seek directly in " + root.external-app-name + ". Room speakers stay phase-aligned automatically.";
+                    font-size: 13px;
+                    color: Tokens.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-sm;
+            alignment: space-between;
+
+            McButton {
+                label: "Test recovery banner";
+                variant: "secondary";
+                clicked => { root.simulate-recovery(); }
+            }
+
+            McButton {
+                label: "Stop sharing";
+                variant: "danger";
+                clicked => { root.stop-sharing(); }
+            }
+        }
+    }
+}
+
+export component GuestPlayingScreen inherits Rectangle {
+    in property <string> role-label;
+    in property <int> offset-ms;
+    in property <bool> muted;
+    callback toggle-mute();
+    callback leave-room();
+
+    background: Tokens.surface;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    border-color: Tokens.border;
+
+    VerticalLayout {
+        padding: Tokens.space-lg;
+        spacing: Tokens.space-lg;
+        alignment: start;
+
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Connected as speaker";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tokens.text-primary;
+                }
+                Text {
+                    text: "Role: " + root.role-label + " · Seat alignment " + (root.offset-ms >= 0 ? "+" : "") + root.offset-ms + " ms";
+                    font-size: 14px;
+                    color: Tokens.text-muted;
+                }
+            }
+            McBadge {
+                label: root.muted ? "Muted" : "Synced";
+                tone: root.muted ? "amber" : "teal";
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-md;
+            alignment: start;
+            McButton {
+                label: root.muted ? "Unmute" : "Mute";
+                variant: root.muted ? "primary" : "secondary";
+                clicked => { root.toggle-mute(); }
+            }
+            McButton {
+                label: "Leave";
+                variant: "danger";
+                clicked => { root.leave-room(); }
+            }
+        }
+    }
+}

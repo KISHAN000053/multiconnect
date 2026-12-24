@@ -1,0 +1,389 @@
+import { Tokens } from "tokens.slint";
+import { TopBar, RecoveryBanner, GuestListPanel, McButton, GuestItem, DiscoveredRoomItem } from "components.slint";
+import {
+    HomeScreen,
+    InviteScreen,
+    JoinScreen,
+    PlaceScreen,
+    MeasureScreen,
+    SoundCheckScreen,
+    NowPlayingScreen,
+    GuestPlayingScreen,
+} from "screens.slint";
+
+export { GuestItem, DiscoveredRoomItem }
+
+export component AppWindow inherits Window {
+    title: "MultiConnect";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 480px;
+    min-height: 600px;
+    background: Tokens.bg;
+
+    // Navigation & Mode
+    in property <int> screen-index: 0; // 0:Home 1:Invite 2:Join 3:Place 4:Measure 5:SoundCheck 6:NowPlaying 7:GuestPlaying
+    in property <string> screen-title: "Home";
+    in property <bool> is-host: true;
+    in property <bool> is-local-movie: false;
+    in property <string> source-label: "Share what I'm watching";
+
+    // Invite / Join
+    in property <string> grouped-code: "4829-1047";
+    in property <string> expiry-text: "02:00";
+    in property <bool> room-locked: false;
+    in property <[bool]> qr-modules;
+    in-out property <string> join-code-input: "";
+    in property <string> join-error-message: "";
+    in property <[DiscoveredRoomItem]> discovered-rooms;
+
+    // Guests
+    in property <[GuestItem]> guests;
+    in property <int> selected-guest-id: 1;
+
+    // Measure
+    in property <int> measure-mark: 1;
+    in property <bool> measure-playing-chirp: false;
+    in property <string> measure-instruction: "";
+
+    // Playback
+    in property <string> movie-title: "";
+    in property <string> external-app-name: "";
+    in property <bool> local-playing: true;
+    in property <string> local-time-text: "00:42 / 09:56";
+
+    // Guest playback
+    in property <string> self-guest-role: "Right";
+    in property <int> self-guest-offset-ms: 14;
+    in property <bool> self-guest-muted: false;
+
+    // Recovery banner
+    in property <bool> recovery-active: false;
+    in property <bool> recovery-is-error: false;
+    in property <string> recovery-message: "";
+    in property <string> recovery-action-label: "Retry";
+
+    // Callbacks
+    callback go-home();
+    callback navigate-to(int);
+    callback share-external();
+    callback open-movie();
+    callback join-speaker();
+    callback try-demo();
+    callback toggle-room-lock();
+    callback regenerate-code();
+    callback submit-join-code(string);
+    callback select-discovered-room(int);
+    callback select-guest(int);
+    callback cycle-guest-role(int);
+    callback toggle-guest-mute(int);
+    callback start-measure();
+    callback measure-ready();
+    callback measure-stop-sounds();
+    callback measure-skip-manual();
+    callback measure-complete-mark(bool);
+    callback fine-tune-offset(int, int);
+    callback start-playback();
+    callback toggle-local-play-pause();
+    callback seek-local(int);
+    callback stop-sharing();
+    callback guest-toggle-mute();
+    callback guest-leave();
+    callback trigger-demo-recovery();
+    callback retry-recovery();
+    callback dismiss-recovery();
+
+    property <bool> compact-layout: root.width < Tokens.compact-breakpoint;
+
+    // Global keyboard shortcuts on NowPlaying when local movie is active
+    FocusScope {
+        key-pressed(event) => {
+            if (root.screen-index == 6 && root.is-local-movie) {
+                if (event.text == " ") {
+                    root.toggle-local-play-pause();
+                    return accept;
+                }
+                if (event.text == Key.LeftArrow) {
+                    root.seek-local(-10);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    root.seek-local(10);
+                    return accept;
+                }
+            }
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        spacing: 0px;
+
+        TopBar {
+            screen-title: root.screen-title;
+            room-code: root.grouped-code;
+            expiry-text: root.expiry-text;
+            room-locked: root.room-locked;
+            show-room-chip: root.screen-index != 0 && root.screen-index != 2;
+            show-home-action: root.screen-index != 0;
+            go-home => { root.go-home(); }
+        }
+
+        VerticalLayout {
+            padding: Tokens.space-md;
+            spacing: Tokens.space-md;
+            vertical-stretch: 1;
+
+            RecoveryBanner {
+                active: root.recovery-active;
+                is-error: root.recovery-is-error;
+                message: root.recovery-message;
+                action-label: root.recovery-action-label;
+                retry => { root.retry-recovery(); }
+                dismiss => { root.dismiss-recovery(); }
+            }
+
+            // Responsive main area: side-by-side >= 800px, stacked < 800px
+            if (!root.compact-layout) : HorizontalLayout {
+                spacing: Tokens.space-md;
+                vertical-stretch: 1;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+
+                    if (root.screen-index == 0) : HomeScreen {
+                        width: 100%; height: 100%;
+                        share-external => { root.share-external(); }
+                        open-movie => { root.open-movie(); }
+                        join-speaker => { root.join-speaker(); }
+                        try-demo => { root.try-demo(); }
+                    }
+                    if (root.screen-index == 1) : InviteScreen {
+                        width: 100%; height: 100%;
+                        source-label: root.source-label;
+                        grouped-code: root.grouped-code;
+                        expiry-text: root.expiry-text;
+                        room-locked: root.room-locked;
+                        qr-modules: root.qr-modules;
+                        toggle-lock => { root.toggle-room-lock(); }
+                        regenerate-code => { root.regenerate-code(); }
+                        continue-to-place => { root.navigate-to(3); }
+                    }
+                    if (root.screen-index == 2) : JoinScreen {
+                        width: 100%; height: 100%;
+                        code-input <=> root.join-code-input;
+                        error-message: root.join-error-message;
+                        discovered-rooms: root.discovered-rooms;
+                        submit-code(val) => { root.submit-join-code(val); }
+                        select-room(idx) => { root.select-discovered-room(idx); }
+                    }
+                    if (root.screen-index == 3) : PlaceScreen {
+                        width: 100%; height: 100%;
+                        guests: root.guests;
+                        selected-guest-id: root.selected-guest-id;
+                        select-guest(id) => { root.select-guest(id); }
+                        cycle-role(id) => { root.cycle-guest-role(id); }
+                        start-measure => { root.start-measure(); }
+                        skip-to-sound-check => { root.navigate-to(5); }
+                    }
+                    if (root.screen-index == 4) : MeasureScreen {
+                        width: 100%; height: 100%;
+                        mark-number: root.measure-mark;
+                        playing-chirp: root.measure-playing-chirp;
+                        instruction: root.measure-instruction;
+                        ready-clicked => { root.measure-ready(); }
+                        stop-sounds-clicked => { root.measure-stop-sounds(); }
+                        skip-manual-clicked => { root.measure-skip-manual(); }
+                        complete-mark(ok) => { root.measure-complete-mark(ok); }
+                    }
+                    if (root.screen-index == 5) : SoundCheckScreen {
+                        width: 100%; height: 100%;
+                        guests: root.guests;
+                        fine-tune(id, delta) => { root.fine-tune-offset(id, delta); }
+                        start-playing => { root.start-playback(); }
+                    }
+                    if (root.screen-index == 6) : NowPlayingScreen {
+                        width: 100%; height: 100%;
+                        is-local-movie: root.is-local-movie;
+                        movie-title: root.movie-title;
+                        external-app-name: root.external-app-name;
+                        local-playing: root.local-playing;
+                        time-text: root.local-time-text;
+                        toggle-play-pause => { root.toggle-local-play-pause(); }
+                        seek-delta(d) => { root.seek-local(d); }
+                        stop-sharing => { root.stop-sharing(); }
+                        simulate-recovery => { root.trigger-demo-recovery(); }
+                    }
+                    if (root.screen-index == 7) : GuestPlayingScreen {
+                        width: 100%; height: 100%;
+                        role-label: root.self-guest-role;
+                        offset-ms: root.self-guest-offset-ms;
+                        muted: root.self-guest-muted;
+                        toggle-mute => { root.guest-toggle-mute(); }
+                        leave-room => { root.guest-leave(); }
+                    }
+                }
+
+                GuestListPanel {
+                    width: Tokens.guest-panel-width;
+                    guests: root.guests;
+                    selected-guest-id: root.selected-guest-id;
+                    allow-role-cycle: root.is-host;
+                    select-guest(id) => { root.select-guest(id); }
+                    cycle-role(id) => { root.cycle-guest-role(id); }
+                    toggle-mute(id) => { root.toggle-guest-mute(id); }
+                }
+            }
+
+            if (root.compact-layout) : VerticalLayout {
+                spacing: Tokens.space-md;
+                vertical-stretch: 1;
+
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    if (root.screen-index == 0) : HomeScreen {
+                        width: 100%; height: 100%;
+                        share-external => { root.share-external(); }
+                        open-movie => { root.open-movie(); }
+                        join-speaker => { root.join-speaker(); }
+                        try-demo => { root.try-demo(); }
+                    }
+                    if (root.screen-index == 1) : InviteScreen {
+                        width: 100%; height: 100%;
+                        source-label: root.source-label;
+                        grouped-code: root.grouped-code;
+                        expiry-text: root.expiry-text;
+                        room-locked: root.room-locked;
+                        qr-modules: root.qr-modules;
+                        toggle-lock => { root.toggle-room-lock(); }
+                        regenerate-code => { root.regenerate-code(); }
+                        continue-to-place => { root.navigate-to(3); }
+                    }
+                    if (root.screen-index == 2) : JoinScreen {
+                        width: 100%; height: 100%;
+                        code-input <=> root.join-code-input;
+                        error-message: root.join-error-message;
+                        discovered-rooms: root.discovered-rooms;
+                        submit-code(val) => { root.submit-join-code(val); }
+                        select-room(idx) => { root.select-discovered-room(idx); }
+                    }
+                    if (root.screen-index == 3) : PlaceScreen {
+                        width: 100%; height: 100%;
+                        guests: root.guests;
+                        selected-guest-id: root.selected-guest-id;
+                        select-guest(id) => { root.select-guest(id); }
+                        cycle-role(id) => { root.cycle-guest-role(id); }
+                        start-measure => { root.start-measure(); }
+                        skip-to-sound-check => { root.navigate-to(5); }
+                    }
+                    if (root.screen-index == 4) : MeasureScreen {
+                        width: 100%; height: 100%;
+                        mark-number: root.measure-mark;
+                        playing-chirp: root.measure-playing-chirp;
+                        instruction: root.measure-instruction;
+                        ready-clicked => { root.measure-ready(); }
+                        stop-sounds-clicked => { root.measure-stop-sounds(); }
+                        skip-manual-clicked => { root.measure-skip-manual(); }
+                        complete-mark(ok) => { root.measure-complete-mark(ok); }
+                    }
+                    if (root.screen-index == 5) : SoundCheckScreen {
+                        width: 100%; height: 100%;
+                        guests: root.guests;
+                        fine-tune(id, delta) => { root.fine-tune-offset(id, delta); }
+                        start-playing => { root.start-playback(); }
+                    }
+                    if (root.screen-index == 6) : NowPlayingScreen {
+                        width: 100%; height: 100%;
+                        is-local-movie: root.is-local-movie;
+                        movie-title: root.movie-title;
+                        external-app-name: root.external-app-name;
+                        local-playing: root.local-playing;
+                        time-text: root.local-time-text;
+                        toggle-play-pause => { root.toggle-local-play-pause(); }
+                        seek-delta(d) => { root.seek-local(d); }
+                        stop-sharing => { root.stop-sharing(); }
+                        simulate-recovery => { root.trigger-demo-recovery(); }
+                    }
+                    if (root.screen-index == 7) : GuestPlayingScreen {
+                        width: 100%; height: 100%;
+                        role-label: root.self-guest-role;
+                        offset-ms: root.self-guest-offset-ms;
+                        muted: root.self-guest-muted;
+                        toggle-mute => { root.guest-toggle-mute(); }
+                        leave-room => { root.guest-leave(); }
+                    }
+                }
+
+                GuestListPanel {
+                    height: 220px;
+                    guests: root.guests;
+                    selected-guest-id: root.selected-guest-id;
+                    allow-role-cycle: root.is-host;
+                    select-guest(id) => { root.select-guest(id); }
+                    cycle-role(id) => { root.cycle-guest-role(id); }
+                    toggle-mute(id) => { root.toggle-guest-mute(id); }
+                }
+            }
+
+            // Bottom action row
+            Rectangle {
+                height: 48px;
+                background: Tokens.surface;
+                border-radius: Tokens.radius-sm;
+                border-width: 1px;
+                border-color: Tokens.border;
+
+                HorizontalLayout {
+                    padding-left: Tokens.space-md;
+                    padding-right: Tokens.space-md;
+                    spacing: Tokens.space-sm;
+                    alignment: space-between;
+
+                    Text {
+                        text: root.is-host ? "Host mode · Local LAN only" : "Speaker mode · Local LAN only";
+                        font-size: 12px;
+                        color: Tokens.text-muted;
+                        vertical-alignment: center;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Tokens.space-sm;
+                        McButton {
+                            label: "Home";
+                            variant: "secondary";
+                            min-height: 32px;
+                            enabled: root.screen-index != 0;
+                            clicked => { root.go-home(); }
+                        }
+                        McButton {
+                            label: "Place";
+                            variant: "secondary";
+                            min-height: 32px;
+                            enabled: root.is-host && root.screen-index != 3;
+                            clicked => { root.navigate-to(3); }
+                        }
+                        McButton {
+                            label: "Sound check";
+                            variant: "secondary";
+                            min-height: 32px;
+                            enabled: root.is-host && root.screen-index != 5;
+                            clicked => { root.navigate-to(5); }
+                        }
+                        McButton {
+                            label: "Now playing";
+                            variant: "primary";
+                            min-height: 32px;
+                            enabled: root.is-host && root.screen-index != 6;
+                            clicked => { root.start-playback(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
