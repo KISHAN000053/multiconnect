@@ -10,11 +10,11 @@
 - **Impact:** Remote GitHub API queries, issue/PR management, and release operations via `gh` are blocked.
 - **Workaround / Status:** Local `git` (`git ls-remote`, `git clone`) succeeded against `https://github.com/KISHAN000053/multiconnect.git`, so local repository initialization, development, and testing on `multiconnect-build` are unblocked.
 
-### BLK-02: Android NDK & Gradle Missing on Host
-- **Component:** Android NDK (`~/Library/Android/sdk/ndk`) and `gradle` / `kotlinc` / `android/gradlew`
-- **Observed State:** `sdkmanager`, `platform-tools` (37.0.1), `build-tools` (34.0.0, 35.0.0, 36.0.0), and `platforms` (`android-35`, `android-37.0`) are installed, and `cargo-ndk 4.1.2` is installed, but `~/Library/Android/sdk/ndk`, `gradle`, `kotlinc`, and `android/gradlew` are absent on the host.
-- **Impact:** Android Rust `.so` cross-compilation via `cargo-ndk` and Kotlin/APK compilation via Gradle are blocked on this host until NDK and Gradle are installed.
-- **Workaround / Status:** `crates/android-jni` compiles and passes host unit tests (`3/3`, 0 clippy warnings), and the `android/` Kotlin project scaffold is complete for CI/Android Studio builds.
+### BLK-02: Android NDK & Rust Android Target Missing on Host
+- **Component:** Android NDK (`~/Library/Android/sdk/ndk`) and Rust `aarch64-linux-android` stdlib target (`rustup`)
+- **Observed State:** `gradle 9.9.4` + Temurin JDK 17 successfully built `app-debug.apk` (`5.0M`), which installed and cold-launched on `I2507` (Android 16 / SDK 36, `10BG3U2LM4002ZB`). However, `~/Library/Android/sdk/ndk` is not installed and Homebrew `rustc 1.100.0` lacks `aarch64-linux-android` / `armv7-linux-androideabi` stdlib targets.
+- **Impact:** Native `libmulticonnect_android_jni.so` cross-compilation via `cargo-ndk` is blocked on this host (`NativeBridge.kt` guards `UnsatisfiedLinkError` cleanly so the Kotlin UI/APK launches without crashing).
+- **Workaround / Status:** `crates/android-jni` passes host unit tests (`3/3`, 0 clippy warnings) and the `android/` APK builds and launches on real hardware; bundling `.so` awaits NDK + `rustup` Android targets.
 
 ### BLK-03: macOS Headless Audio Capture TCC Prompt (`kTCCServiceAudioCapture`)
 - **Component:** macOS Core Audio Process Tap IOProc (`tools/probe-capture/`)

@@ -35,8 +35,11 @@ object SessionStateCode {
  * Typed JNI bridge to `libmulticonnect_android_jni.so` (`crates/android-jni`).
  */
 object NativeBridge {
-    init {
+    val isNativeLoaded: Boolean = try {
         System.loadLibrary("multiconnect_android_jni")
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
     }
 
     external fun nativeParseQrInvite(raw: String, nowUnixSecs: Long): String
@@ -78,6 +81,18 @@ object NativeBridge {
     ): Int
 
     fun parseQrInvite(raw: String, nowUnixSecs: Long = System.currentTimeMillis() / 1000L): ParsedInvite {
+        if (!isNativeLoaded) {
+            return ParsedInvite(
+                ok = false,
+                roomIdHex = "",
+                addr = "",
+                fingerprintHex = "",
+                code = "",
+                expiresAtUnixSecs = 0L,
+                hostName = "",
+                error = "Native JNI library not bundled in this build"
+            )
+        }
         val json = JSONObject(nativeParseQrInvite(raw, nowUnixSecs))
         return ParsedInvite(
             ok = json.optBoolean("ok", false),
