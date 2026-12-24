@@ -196,7 +196,10 @@ impl RoomRoleSolver {
     ) -> Vec<SpeakerAssignment> {
         let eligible: Vec<&SpeakerCapabilities> = speakers
             .iter()
-            .filter(|s| s.online && (s.is_host || now_ms.saturating_sub(s.stable_since_ms) >= STABILITY_HOLD_MS))
+            .filter(|s| {
+                s.online
+                    && (s.is_host || now_ms.saturating_sub(s.stable_since_ms) >= STABILITY_HOLD_MS)
+            })
             .collect();
 
         // Pick strongest primary per sector; others in the same sector become Standby.
@@ -213,7 +216,9 @@ impl RoomRoleSolver {
                 if *sec == sp.sector {
                     let replace = match slot {
                         None => true,
-                        Some(cur) => (sp.quality_score, sp.is_host) > (cur.quality_score, cur.is_host),
+                        Some(cur) => {
+                            (sp.quality_score, sp.is_host) > (cur.quality_score, cur.is_host)
+                        }
                     };
                     if replace {
                         *slot = Some(sp);
@@ -376,7 +381,13 @@ impl RoomRoleSolver {
 mod tests {
     use super::*;
 
-    fn sp(id: u32, sector: RoomSector, is_host: bool, is_phone: bool, score: u16) -> SpeakerCapabilities {
+    fn sp(
+        id: u32,
+        sector: RoomSector,
+        is_host: bool,
+        is_phone: bool,
+        score: u16,
+    ) -> SpeakerCapabilities {
         SpeakerCapabilities {
             id,
             sector,
@@ -392,7 +403,13 @@ mod tests {
     #[test]
     fn role_gains_and_crossfade_complete_in_150ms() {
         let mut xf = RoleCrossfader::new(ChannelRole::StereoLeft);
-        assert_eq!(xf.active_gains(), MixGains { left: 1.0, right: 0.0 });
+        assert_eq!(
+            xf.active_gains(),
+            MixGains {
+                left: 1.0,
+                right: 0.0
+            }
+        );
 
         xf.set_role(ChannelRole::StereoRight);
         for _ in 0..(ROLE_CROSSFADE_FRAMES_48K / 2) {
@@ -405,7 +422,13 @@ mod tests {
         for _ in 0..(ROLE_CROSSFADE_FRAMES_48K / 2) {
             xf.mix_stereo_frame(1.0, 1.0);
         }
-        assert_eq!(xf.active_gains(), MixGains { left: 0.0, right: 1.0 });
+        assert_eq!(
+            xf.active_gains(),
+            MixGains {
+                left: 0.0,
+                right: 1.0
+            }
+        );
     }
 
     #[test]

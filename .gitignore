@@ -8,6 +8,8 @@ target/
 
 # Android / Gradle
 .gradle/
+.kotlin/
+**/.kotlin/
 build/
 **/build/
 *.apk

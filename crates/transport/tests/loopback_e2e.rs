@@ -46,12 +46,8 @@ async fn loopback_e2e_qr_pin_admission_clock_opus_epoch_and_rejections() {
     ));
 
     // Bind QUIC host on loopback for local e2e test.
-    let host = QuicHostEndpoint::bind(
-        "127.0.0.1:0".parse().unwrap(),
-        cert.cert_der,
-        cert.key_der,
-    )
-    .unwrap();
+    let host = QuicHostEndpoint::bind("127.0.0.1:0".parse().unwrap(), cert.cert_der, cert.key_der)
+        .unwrap();
     let host_addr: SocketAddr = host.local_addr().unwrap();
 
     // Wrong-pin TLS rejection test.
@@ -403,7 +399,9 @@ async fn loopback_e2e_qr_pin_admission_clock_opus_epoch_and_rejections() {
 
     // New epoch 2 datagram succeeds and enters flushed JitterBuffer.
     let new_pkt = recv_media_datagram(&conn, epoch2).await.unwrap();
-    let frames = dec.decode_float(&new_pkt.payload, &mut pcm_out, false).unwrap();
+    let frames = dec
+        .decode_float(&new_pkt.payload, &mut pcm_out, false)
+        .unwrap();
     assert_eq!(
         jitter
             .push_packet(new_pkt.header.first_sample, &pcm_out[..frames * 2])

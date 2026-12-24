@@ -295,7 +295,10 @@ mod tests {
         let mut out = [0.0; 2];
         assert_eq!(jb.pop_frame(&mut out).unwrap(), FrameStatus::RecoveringFade);
         assert!(out[0] > 0.0 && out[0] < 0.05);
-        assert_eq!(jb.pop_frame(&mut out).unwrap(), FrameStatus::UnderrunSilence);
+        assert_eq!(
+            jb.pop_frame(&mut out).unwrap(),
+            FrameStatus::UnderrunSilence
+        );
         assert_eq!(jb.stats.underruns, 1);
     }
 }

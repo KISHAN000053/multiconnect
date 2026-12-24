@@ -54,31 +54,33 @@ pub fn build_host_server_config(
 ) -> Result<ServerConfig, QuicError> {
     ensure_crypto_provider();
     let mut tls_cfg = rustls::ServerConfig::builder_with_provider(Arc::new(ring_provider()))
-    .with_protocol_versions(&[&rustls::version::TLS13])?
-    .with_no_client_auth()
-    .with_single_cert(vec![cert_der], key_der)?;
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_no_client_auth()
+        .with_single_cert(vec![cert_der], key_der)?;
     // Disable 0-RTT early data so state-changing admission/control messages cannot be replayed.
     tls_cfg.max_early_data_size = 0;
 
-    let quic_tls = QuicServerConfig::try_from(tls_cfg)
-        .map_err(|e| QuicError::QuicConfig(e.to_string()))?;
+    let quic_tls =
+        QuicServerConfig::try_from(tls_cfg).map_err(|e| QuicError::QuicConfig(e.to_string()))?;
     let mut server_cfg = ServerConfig::with_crypto(Arc::new(quic_tls));
     server_cfg.transport_config(Arc::new(build_transport_config()));
     Ok(server_cfg)
 }
 
-pub fn build_guest_client_config(expected_fingerprint: [u8; 32]) -> Result<ClientConfig, QuicError> {
+pub fn build_guest_client_config(
+    expected_fingerprint: [u8; 32],
+) -> Result<ClientConfig, QuicError> {
     ensure_crypto_provider();
     let verifier = Arc::new(PinnedCertVerifier::new(expected_fingerprint));
     let mut tls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(ring_provider()))
-    .with_protocol_versions(&[&rustls::version::TLS13])?
-    .dangerous()
-    .with_custom_certificate_verifier(verifier)
-    .with_no_client_auth();
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier)
+        .with_no_client_auth();
     tls_cfg.enable_early_data = false;
 
-    let quic_tls = QuicClientConfig::try_from(tls_cfg)
-        .map_err(|e| QuicError::QuicConfig(e.to_string()))?;
+    let quic_tls =
+        QuicClientConfig::try_from(tls_cfg).map_err(|e| QuicError::QuicConfig(e.to_string()))?;
     let mut client_cfg = ClientConfig::new(Arc::new(quic_tls));
     client_cfg.transport_config(Arc::new(build_transport_config()));
     Ok(client_cfg)

@@ -41,11 +41,7 @@ pub enum CalibrationError {
     InvalidSampleRate,
 }
 
-pub fn evaluate_chirp_measurement(
-    delay_ns: i64,
-    confidence: f32,
-    snr_db: f32,
-) -> ConfidenceResult {
+pub fn evaluate_chirp_measurement(delay_ns: i64, confidence: f32, snr_db: f32) -> ConfidenceResult {
     if !(0..=MAX_DELAY_NS).contains(&delay_ns) {
         return ConfidenceResult::Rejected(RejectionReason::OutOfRange);
     }
@@ -140,7 +136,11 @@ pub struct CorrelationPeak {
 }
 
 /// Matched normalized cross-correlation peak detector with secondary-reflection & SNR check.
-pub fn correlate_chirp(reference: &[f32], recorded: &[f32], sample_rate: u32) -> Option<CorrelationPeak> {
+pub fn correlate_chirp(
+    reference: &[f32],
+    recorded: &[f32],
+    sample_rate: u32,
+) -> Option<CorrelationPeak> {
     if reference.is_empty() || recorded.len() < reference.len() || sample_rate == 0 {
         return None;
     }
@@ -188,7 +188,10 @@ pub fn correlate_chirp(reference: &[f32], recorded: &[f32], sample_rate: u32) ->
 
     // Estimate SNR from signal energy inside peak window vs median/quietest half energy
     let sig_win = &recorded[best_lag..best_lag + reference.len()];
-    let sig_rms = (sig_win.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>()
+    let sig_rms = (sig_win
+        .iter()
+        .map(|&x| (x as f64) * (x as f64))
+        .sum::<f64>()
         / reference.len() as f64)
         .sqrt();
     let mut noise_sq = 0.0_f64;
@@ -237,10 +240,7 @@ fn distance_2d(a: (f64, f64), b: (f64, f64)) -> f64 {
 }
 
 /// 4-mark arrival-time solver (`b_i + distance(pos_i, mark_j) / 343.0`) with centre bias subtraction.
-pub fn solve_four_mark_placement(
-    times: FourMarkTimes,
-    mark_offset_m: f64,
-) -> PlacementOutcome {
+pub fn solve_four_mark_placement(times: FourMarkTimes, mark_offset_m: f64) -> PlacementOutcome {
     if times.clipped {
         return PlacementOutcome::Uncertain(RejectionReason::Clipped);
     }
@@ -281,8 +281,8 @@ pub fn solve_four_mark_placement(
             let pl = (distance_2d(pos, m_l) - dc) / SPEED_OF_SOUND_MPS;
             let pr = (distance_2d(pos, m_r) - dc) / SPEED_OF_SOUND_MPS;
             let pf = (distance_2d(pos, m_f) - dc) / SPEED_OF_SOUND_MPS;
-            let rms_err = (((dt_l - pl).powi(2) + (dt_r - pr).powi(2) + (dt_f - pf).powi(2)) / 3.0)
-                .sqrt();
+            let rms_err =
+                (((dt_l - pl).powi(2) + (dt_r - pr).powi(2) + (dt_f - pf).powi(2)) / 3.0).sqrt();
             (sector, rms_err)
         })
         .collect();
@@ -308,10 +308,7 @@ pub fn solve_four_mark_placement(
 
 /// Aligns relative seat delays (ns) for single-seat playback from centre-mark arrival times.
 pub fn align_single_seat_delays_ns(centre_times_s: &[f64]) -> Vec<i64> {
-    let min_t = centre_times_s
-        .iter()
-        .copied()
-        .fold(f64::INFINITY, f64::min);
+    let min_t = centre_times_s.iter().copied().fold(f64::INFINITY, f64::min);
     if !min_t.is_finite() {
         return vec![0; centre_times_s.len()];
     }
@@ -423,9 +420,15 @@ mod tests {
             let mut jitter = || rng.signed() * 0.00015; // 0.15 ms jitter
             let times = FourMarkTimes {
                 centre_s: bias + distance_2d(pos, (0.0, 0.0)) / SPEED_OF_SOUND_MPS + jitter(),
-                left_s: bias + distance_2d(pos, (-mark_offset_m, 0.0)) / SPEED_OF_SOUND_MPS + jitter(),
-                right_s: bias + distance_2d(pos, (mark_offset_m, 0.0)) / SPEED_OF_SOUND_MPS + jitter(),
-                forward_s: bias + distance_2d(pos, (0.0, mark_offset_m)) / SPEED_OF_SOUND_MPS + jitter(),
+                left_s: bias
+                    + distance_2d(pos, (-mark_offset_m, 0.0)) / SPEED_OF_SOUND_MPS
+                    + jitter(),
+                right_s: bias
+                    + distance_2d(pos, (mark_offset_m, 0.0)) / SPEED_OF_SOUND_MPS
+                    + jitter(),
+                forward_s: bias
+                    + distance_2d(pos, (0.0, mark_offset_m)) / SPEED_OF_SOUND_MPS
+                    + jitter(),
                 snr_db: 24.0,
                 clipped: false,
                 reflection_ratio: 0.2,

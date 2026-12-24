@@ -23,12 +23,27 @@ pub struct MediaPacket<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProtocolError {
-    Truncated { expected: usize, actual: usize },
+    Truncated {
+        expected: usize,
+        actual: usize,
+    },
     UnsupportedVersion(u8),
-    PayloadTooLarge { len: usize, max: usize },
-    LengthMismatch { expected: usize, actual: usize },
-    StaleEpoch { packet_epoch: u32, expected_epoch: u32 },
-    BufferTooSmall { needed: usize, available: usize },
+    PayloadTooLarge {
+        len: usize,
+        max: usize,
+    },
+    LengthMismatch {
+        expected: usize,
+        actual: usize,
+    },
+    StaleEpoch {
+        packet_epoch: u32,
+        expected_epoch: u32,
+    },
+    BufferTooSmall {
+        needed: usize,
+        available: usize,
+    },
 }
 
 impl<'a> MediaPacket<'a> {

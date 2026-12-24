@@ -224,7 +224,9 @@ impl OfflineInvite {
         let mut host_name = None;
 
         for part in raw.split('|').skip(1) {
-            let (k, v) = part.split_once('=').ok_or(InviteError::InvalidField("kv"))?;
+            let (k, v) = part
+                .split_once('=')
+                .ok_or(InviteError::InvalidField("kv"))?;
             match k {
                 "v" => {
                     let parsed: u8 = v.parse().map_err(|_| InviteError::InvalidField("v"))?;
@@ -299,7 +301,11 @@ impl RoomAdmissionLimiter {
         self.locked = locked;
     }
 
-    pub fn check_allowed(&mut self, peer_ip: IpAddr, now_unix_secs: u64) -> Result<(), InviteError> {
+    pub fn check_allowed(
+        &mut self,
+        peer_ip: IpAddr,
+        now_unix_secs: u64,
+    ) -> Result<(), InviteError> {
         if self.locked {
             return Err(InviteError::RoomLocked);
         }
@@ -455,6 +461,9 @@ mod tests {
         assert!(limiter.check_allowed(peer, 161).is_ok());
 
         limiter.set_locked(true);
-        assert_eq!(limiter.check_allowed(peer, 162), Err(InviteError::RoomLocked));
+        assert_eq!(
+            limiter.check_allowed(peer, 162),
+            Err(InviteError::RoomLocked)
+        );
     }
 }

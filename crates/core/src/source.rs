@@ -165,7 +165,10 @@ mod tests {
             muted: false,
         };
 
-        assert_eq!(src.set_source_muted(true), Err(SourceError::MuteUnsupported));
+        assert_eq!(
+            src.set_source_muted(true),
+            Err(SourceError::MuteUnsupported)
+        );
         let block = src.poll_block().unwrap().unwrap();
         assert_eq!(block.frame_count(), 2);
         assert!(matches!(

@@ -113,7 +113,9 @@ impl ServerCertVerifier for PinnedCertVerifier {
         _cert: &CertificateDer<'_>,
         _dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, TlsError> {
-        Err(TlsError::PeerIncompatible(PeerIncompatible::Tls12NotOffered))
+        Err(TlsError::PeerIncompatible(
+            PeerIncompatible::Tls12NotOffered,
+        ))
     }
 
     fn verify_tls13_signature(
@@ -122,12 +124,7 @@ impl ServerCertVerifier for PinnedCertVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, TlsError> {
-        rustls::crypto::verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            ring_verification_algorithms(),
-        )
+        rustls::crypto::verify_tls13_signature(message, cert, dss, ring_verification_algorithms())
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -209,13 +206,15 @@ impl PakeKeypair {
         hk.expand(b"session-key", &mut prk)
             .map_err(|_| AuthError::PakeFailed)?;
 
-        let mut c_mac = <HmacSha256 as Mac>::new_from_slice(&prk).map_err(|_| AuthError::PakeFailed)?;
+        let mut c_mac =
+            <HmacSha256 as Mac>::new_from_slice(&prk).map_err(|_| AuthError::PakeFailed)?;
         c_mac.update(b"client-proof");
         c_mac.update(&transcript.client_public);
         c_mac.update(&transcript.host_public);
         let client_proof: [u8; 32] = c_mac.finalize().into_bytes().into();
 
-        let mut h_mac = <HmacSha256 as Mac>::new_from_slice(&prk).map_err(|_| AuthError::PakeFailed)?;
+        let mut h_mac =
+            <HmacSha256 as Mac>::new_from_slice(&prk).map_err(|_| AuthError::PakeFailed)?;
         h_mac.update(b"host-proof");
         h_mac.update(&transcript.host_public);
         h_mac.update(&transcript.client_public);
@@ -295,7 +294,11 @@ impl HostAdmissionManager {
         self.limiter.set_locked(locked);
     }
 
-    pub fn check_can_attempt(&mut self, peer_ip: IpAddr, now_unix_secs: u64) -> Result<(), AuthError> {
+    pub fn check_can_attempt(
+        &mut self,
+        peer_ip: IpAddr,
+        now_unix_secs: u64,
+    ) -> Result<(), AuthError> {
         if self.room_ended {
             return Err(AuthError::HostRejected("room ended".to_string()));
         }
@@ -329,7 +332,8 @@ impl HostAdmissionManager {
         let (expected_client_proof, host_proof) =
             host_kp.derive_proofs(submission.client_public, transcript, ctx, &self.active_code)?;
         if verify_proof_ct(&expected_client_proof, &submission.client_proof).is_err() {
-            self.limiter.record_failure(submission.peer_ip, now_unix_secs);
+            self.limiter
+                .record_failure(submission.peer_ip, now_unix_secs);
             return Err(AuthError::PakeFailed);
         }
         self.limiter.clear_peer(submission.peer_ip);
@@ -492,7 +496,8 @@ mod tests {
         // Kick invalidates reconnect grant immediately.
         mgr.kick_guest(guest_id).unwrap();
         assert_eq!(
-            mgr.redeem_reconnect_grant(rotated.token, now + 21).unwrap_err(),
+            mgr.redeem_reconnect_grant(rotated.token, now + 21)
+                .unwrap_err(),
             AuthError::InvalidReconnectGrant
         );
     }

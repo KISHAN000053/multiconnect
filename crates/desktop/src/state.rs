@@ -474,10 +474,8 @@ impl DesktopState {
 
     pub fn measure_stop_sounds(&mut self) {
         self.measure_phase = MeasurePhase::ReadyForMark;
-        self.measure_instruction = format!(
-            "Sounds stopped. {}",
-            mark_instruction(self.measure_mark)
-        );
+        self.measure_instruction =
+            format!("Sounds stopped. {}", mark_instruction(self.measure_mark));
     }
 
     /// Complete the current mark (with confidence check) and advance or finish.
@@ -543,7 +541,12 @@ impl DesktopState {
         self.screen = Screen::Home;
     }
 
-    pub fn trigger_recovery(&mut self, severity: RecoverySeverity, message: &str, action_label: &str) {
+    pub fn trigger_recovery(
+        &mut self,
+        severity: RecoverySeverity,
+        message: &str,
+        action_label: &str,
+    ) {
         self.recovery = RecoveryBanner {
             active: true,
             severity,
@@ -815,9 +818,15 @@ mod tests {
 
         // Last guest became Uncertain from low-confidence mark 3; fine-tuning verifies it.
         let last_id = s.guests.last().unwrap().id;
-        assert_eq!(s.guests.last().unwrap().verification, VerificationState::Uncertain);
+        assert_eq!(
+            s.guests.last().unwrap().verification,
+            VerificationState::Uncertain
+        );
         s.fine_tune_offset(last_id, -5);
-        assert_eq!(s.guests.last().unwrap().verification, VerificationState::Verified);
+        assert_eq!(
+            s.guests.last().unwrap().verification,
+            VerificationState::Verified
+        );
         assert_eq!(s.guests.last().unwrap().offset_ms, 13);
     }
 

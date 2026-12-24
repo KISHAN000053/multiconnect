@@ -114,12 +114,8 @@ pub fn parse_qr_invite_json(raw: &str, now_unix_secs: u64) -> String {
         },
         Err(err) => ParsedInviteDto::err(err.to_string()),
     };
-    serde_json::to_string(&dto).unwrap_or_else(|e| {
-        format!(
-            "{{\"ok\":false,\"error\":\"serialization failed: {}\"}}",
-            e
-        )
-    })
+    serde_json::to_string(&dto)
+        .unwrap_or_else(|e| format!("{{\"ok\":false,\"error\":\"serialization failed: {}\"}}", e))
 }
 
 pub fn session_state_to_i32(state: SessionState) -> i32 {
@@ -201,15 +197,19 @@ impl ReceiverPipeline {
     }
 
     /// Decodes a raw `MediaPacket` (with Opus payload) and pushes PCM into the `JitterBuffer`.
-    pub fn decode_and_push_packet(&mut self, raw_packet: &[u8]) -> Result<PushOutcome, BridgeError> {
+    pub fn decode_and_push_packet(
+        &mut self,
+        raw_packet: &[u8],
+    ) -> Result<PushOutcome, BridgeError> {
         let pkt = MediaPacket::decode(raw_packet, self.expected_epoch)?;
-        let decoded_frames = self
-            .decoder
-            .decode_float(pkt.payload, &mut self.decode_scratch, false)?;
+        let decoded_frames =
+            self.decoder
+                .decode_float(pkt.payload, &mut self.decode_scratch, false)?;
         let sample_count = decoded_frames * self.channels;
-        let outcome = self
-            .jitter
-            .push_packet(pkt.header.first_sample, &self.decode_scratch[..sample_count])?;
+        let outcome = self.jitter.push_packet(
+            pkt.header.first_sample,
+            &self.decode_scratch[..sample_count],
+        )?;
         Ok(outcome)
     }
 

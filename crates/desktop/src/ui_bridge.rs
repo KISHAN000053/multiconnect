@@ -397,7 +397,9 @@ pub fn bind_callbacks(ui: &AppWindow, state: Rc<RefCell<DesktopState>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
+    use slint::platform::software_renderer::{
+        MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
+    };
     use slint::platform::Platform;
     use slint::PhysicalSize;
 
@@ -433,8 +435,12 @@ mod tests {
         });
 
         // Verify background (#111416) and raised/accent colors both appear in the rendered frame.
-        let has_obsidian = frame.iter().any(|p| p.red == 0x11 && p.green == 0x14 && p.blue == 0x16);
-        let has_teal = frame.iter().any(|p| p.red == 0x72 && p.green == 0xE5 && p.blue == 0xC4);
+        let has_obsidian = frame
+            .iter()
+            .any(|p| p.red == 0x11 && p.green == 0x14 && p.blue == 0x16);
+        let has_teal = frame
+            .iter()
+            .any(|p| p.red == 0x72 && p.green == 0xE5 && p.blue == 0xC4);
         assert!(has_obsidian, "expected #111416 background pixels");
         assert!(has_teal, "expected #72E5C4 teal primary action pixels");
 
@@ -450,6 +456,9 @@ mod tests {
         let compact_has_teal = compact_frame
             .iter()
             .any(|p| p.red == 0x72 && p.green == 0xE5 && p.blue == 0xC4);
-        assert!(compact_has_teal, "expected #72E5C4 pixels in compact stacked layout");
+        assert!(
+            compact_has_teal,
+            "expected #72E5C4 pixels in compact stacked layout"
+        );
     }
 }

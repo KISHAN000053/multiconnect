@@ -40,8 +40,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libopus-dev libasound2-dev \
+          sudo apt-get install -y \
+            pkg-config libopus-dev libasound2-dev libunwind-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 
       - name: Install macOS system dependencies
@@ -83,6 +83,11 @@ jobs:
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies for JNI host tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libopus-dev
 
       - name: Check JNI crate on host
         run: |

@@ -81,7 +81,8 @@ impl OpusEncoder {
         if raw.is_null() || err != OPUS_OK {
             return Err(OpusError::LibOpus(err));
         }
-        let ctl_res = unsafe { opus_encoder_ctl(raw, OPUS_SET_BITRATE_REQUEST, bitrate_bps as c_int) };
+        let ctl_res =
+            unsafe { opus_encoder_ctl(raw, OPUS_SET_BITRATE_REQUEST, bitrate_bps as c_int) };
         if ctl_res != OPUS_OK {
             unsafe { opus_encoder_destroy(raw) };
             return Err(OpusError::LibOpus(ctl_res));
@@ -154,7 +155,8 @@ impl OpusDecoder {
         out_interleaved_pcm: &mut [f32],
         decode_fec: bool,
     ) -> Result<usize, OpusError> {
-        if !out_interleaved_pcm.len().is_multiple_of(self.channels) || out_interleaved_pcm.is_empty()
+        if !out_interleaved_pcm.len().is_multiple_of(self.channels)
+            || out_interleaved_pcm.is_empty()
         {
             return Err(OpusError::InvalidParams);
         }
@@ -212,7 +214,9 @@ mod tests {
         assert!(n > 0 && n <= 1100);
 
         let mut pcm_out = vec![0.0f32; 960 * 2];
-        let decoded_frames = dec.decode_float(&encoded[..n], &mut pcm_out, false).unwrap();
+        let decoded_frames = dec
+            .decode_float(&encoded[..n], &mut pcm_out, false)
+            .unwrap();
         assert_eq!(decoded_frames, 960);
     }
 }

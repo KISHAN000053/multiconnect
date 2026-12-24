@@ -2,13 +2,9 @@
 
 ## Active Blockers
 
-### BLK-01: GitHub CLI (`gh`) TLS & Token Failure
+### BLK-01: GitHub CLI (`gh`) TLS & Token Failure — **RESOLVED**
 - **Component:** `gh` CLI (system `gh` and plugin wrapper `/Users/kishan/.gemini/config/plugins/github/skills/github/scripts/gh`)
-- **Observed Errors:**
-  - `gh auth status`: `Failed to log in to github.com using token (GH_TOKEN)` — `The token in GH_TOKEN is invalid.`
-  - `gh repo view` / `gh repo clone`: `Post "https://api.github.com/graphql": tls: failed to verify certificate: x509: “api.github.com” certificate is not trusted`
-- **Impact:** Remote GitHub API queries, issue/PR management, and release operations via `gh` are blocked.
-- **Workaround / Status:** Local `git` (`git ls-remote`, `git clone`) succeeded against `https://github.com/KISHAN000053/multiconnect.git`, so local repository initialization, development, and testing on `multiconnect-build` are unblocked.
+- **Resolution:** Plugin `gh` wrapper now authenticates cleanly as `KISHAN000053` (`repo`, `workflow`, `read:org`, `gist`) and `gh repo view` / `gh api` succeed against `github.com`.
 
 ### BLK-02: Android NDK & Rust Android Target Missing on Host
 - **Component:** Android NDK (`~/Library/Android/sdk/ndk`) and Rust `aarch64-linux-android` stdlib target (`rustup`)

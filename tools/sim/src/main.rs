@@ -13,7 +13,11 @@ struct XorShift64 {
 impl XorShift64 {
     fn new(seed: u64) -> Self {
         Self {
-            state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed },
+            state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
         }
     }
 
@@ -75,7 +79,8 @@ fn main() {
     // Pre-prime jitter buffer to target fill
     let prime_pcm = vec![0.1_f32; BLOCK_FRAMES * CHANNELS];
     for i in 0..(TARGET_FILL_FRAMES / BLOCK_FRAMES) {
-        jb.push_packet((i * BLOCK_FRAMES) as u64, &prime_pcm).unwrap();
+        jb.push_packet((i * BLOCK_FRAMES) as u64, &prime_pcm)
+            .unwrap();
     }
 
     let mut inflight: VecDeque<InFlightPacket> = VecDeque::with_capacity(64);
@@ -112,7 +117,11 @@ fn main() {
         } else {
             0.05
         };
-        let clock_drift_ppm = if tick < TOTAL_TICKS / 2 { 200.0 } else { -200.0 };
+        let clock_drift_ppm = if tick < TOTAL_TICKS / 2 {
+            200.0
+        } else {
+            -200.0
+        };
 
         if tick > 1_000 && tick % 60_000 == 0 {
             outage_remaining = rng.range_usize(10, 30) as u64; // 100-300 ms
@@ -154,7 +163,8 @@ fn main() {
             let wire_len = pkt.encode_into(&mut wire).unwrap();
 
             // Correlated 5-80 ms network jitter (0.5..8.0 ticks) + 5% explicit reorder
-            base_jitter_ticks = (base_jitter_ticks * 0.9 + rng.next_f64() * 8.0 * 0.1).clamp(0.5, 8.0);
+            base_jitter_ticks =
+                (base_jitter_ticks * 0.9 + rng.next_f64() * 8.0 * 0.1).clamp(0.5, 8.0);
             let mut jitter_ticks = base_jitter_ticks.round() as u64;
             if rng.next_f64() < 0.05 {
                 jitter_ticks += rng.range_usize(1, 3) as u64;
@@ -176,7 +186,8 @@ fn main() {
         while i < inflight.len() {
             if inflight[i].deliver_tick <= tick {
                 let pkt_data = inflight.remove(i).unwrap();
-                let decoded = MediaPacket::decode(&pkt_data.wire[..pkt_data.wire_len], epoch).unwrap();
+                let decoded =
+                    MediaPacket::decode(&pkt_data.wire[..pkt_data.wire_len], epoch).unwrap();
                 if seq_newer(decoded.header.sequence, highest_seq) {
                     highest_seq = decoded.header.sequence;
                 }
@@ -258,6 +269,9 @@ fn main() {
     );
 
     assert!(seq_wraps >= 1, "expected u32 sequence wrap");
-    assert!(max_resync_ms <= 3_000, "resync exceeded 3s: {max_resync_ms} ms");
+    assert!(
+        max_resync_ms <= 3_000,
+        "resync exceeded 3s: {max_resync_ms} ms"
+    );
     assert!(rms_err_ms < 25.0, "RMS error too high: {rms_err_ms} ms");
 }
