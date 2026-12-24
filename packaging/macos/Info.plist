@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleDisplayName</key>
+  <string>MultiConnect</string>
+  <key>CFBundleExecutable</key>
+  <string>multiconnect-desktop</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.multiconnect.desktop</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>MultiConnect</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>MultiConnect captures audio from the app you choose to share in your local room.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>MultiConnect briefly listens to room placement test sounds to measure speaker positions.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>MultiConnect uses the camera only to scan a host QR code on your local Wi-Fi.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>MultiConnect connects directly to nearby devices on your local Wi-Fi without cloud servers.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_multiconnect._udp</string>
+  </array>
+</dict>
+</plist>

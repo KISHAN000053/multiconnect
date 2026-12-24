@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "MultiConnect Tab Audio Companion",
+  "version": "0.1.0",
+  "description": "Captures active tab audio on user gesture and forwards bounded PCM chunks to MultiConnect Desktop.",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "Share Tab Audio to MultiConnect"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

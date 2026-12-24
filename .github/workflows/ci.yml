@@ -1,0 +1,109 @@
+name: MultiConnect CI
+
+on:
+  push:
+    branches: ["main", "multiconnect-build"]
+  pull_request:
+    branches: ["main", "multiconnect-build"]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-core:
+    name: ${{ matrix.os }} (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: macos-14
+            target: aarch64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libopus-dev libasound2-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+      - name: Install macOS system dependencies
+        if: runner.os == 'macOS'
+        run: brew install opus gstreamer pkg-config
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace
+
+      - name: Check standalone desktop UI crate
+        run: |
+          cargo clippy --manifest-path crates/desktop/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/desktop/Cargo.toml
+
+  android:
+    name: Android (cargo-ndk + Gradle)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check JNI crate on host
+        run: |
+          cargo clippy --manifest-path crates/android-jni/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/android-jni/Cargo.toml
+
+      - name: Build Android JNI & APK (when NDK/Gradle wrapper present)
+        run: |
+          if [ -d "${ANDROID_NDK_HOME:-}" ] && [ -x "android/gradlew" ]; then
+            cargo install cargo-ndk --locked
+            cargo ndk -t arm64-v8a -t armeabi-v7a -o android/app/src/main/jniLibs build --manifest-path crates/android-jni/Cargo.toml --release
+            (cd android && ./gradlew assembleDebug --no-daemon)
+          else
+            echo "Skipping NDK/Gradle build: ANDROID_NDK_HOME or android/gradlew not configured in CI runner."
+          fi
+
+  signing-placeholder:
+    name: Release Signing (Manual / Disabled)
+    needs: [desktop-core, android]
+    if: false
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Placeholder for manual release signing
+        run: echo "Signing requires explicit manual workflow_dispatch with release credentials; no automatic publish."

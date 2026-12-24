@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cinema_obsidian">#111416</color>
+    <color name="slate_surface">#20262A</color>
+    <color name="slate_elevated">#283036</color>
+    <color name="slate_border">#323C42</color>
+    <color name="warm_ivory">#F4F2EC</color>
+    <color name="muted_ash">#A8B0B5</color>
+    <color name="signal_teal">#72E5C4</color>
+    <color name="teal_ink">#0D1412</color>
+    <color name="amber_caution">#FFD27A</color>
+    <color name="coral_alert">#FF9288</color>
+</resources>

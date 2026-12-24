@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MultiConnect</string>
+    <string name="home_headline">Turn phones and laptops into synchronized cinema speakers</string>
+    <string name="home_subtitle">Local Wi-Fi only · No cloud · No accounts</string>
+
+    <string name="action_share_watching">Share what I\'m watching</string>
+    <string name="action_open_movie">Open a movie</string>
+    <string name="action_join_room">Join a room</string>
+    <string name="action_back">Back</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_mute">Mute</string>
+    <string name="action_unmute">Unmute</string>
+    <string name="action_leave">Leave</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_stop_playback">Stop playback</string>
+
+    <string name="join_title">Join a room</string>
+    <string name="join_qr_hint">Point camera at the host QR code</string>
+    <string name="join_code_label">Or enter 8-digit room code</string>
+    <string name="join_code_hint">1234-5678</string>
+
+    <string name="guest_slot_default">03 · Back left</string>
+    <string name="guest_status_playing">Synchronized · 48 kHz</string>
+    <string name="guest_status_muted">Muted · Staying in sync</string>
+
+    <string name="capture_denied_error">This source isn\'t providing audio to MultiConnect</string>
+    <string name="external_capture_active">Sharing live app audio. Playback controls are in your source app.</string>
+    <string name="notification_channel_playback">MultiConnect Speaker Playback</string>
+    <string name="notification_channel_capture">MultiConnect Audio Capture</string>
+
+    <string name="cd_share_watching">Share what I am watching using Android audio playback capture</string>
+    <string name="cd_open_movie">Open a local MP4, MKV, or WebM movie file</string>
+    <string name="cd_join_room">Join an existing MultiConnect room as a speaker</string>
+    <string name="cd_qr_preview">Camera preview for scanning a MultiConnect room QR code</string>
+    <string name="cd_join_code_input">Eight-digit room join code input field</string>
+    <string name="cd_mute_button">Mute or unmute this speaker</string>
+    <string name="cd_leave_button">Leave the current MultiConnect room</string>
+    <string name="cd_dismiss_recovery">Dismiss recovery notice</string>
+</resources>

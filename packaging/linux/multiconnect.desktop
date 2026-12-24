@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MultiConnect
+Comment=Synchronized multi-device surround audio over local Wi-Fi
+Exec=multiconnect-desktop
+Icon=multiconnect
+Terminal=false
+Categories=AudioVideo;Audio;Network;
+Keywords=audio;surround;lan;streaming;
+StartupNotify=true
