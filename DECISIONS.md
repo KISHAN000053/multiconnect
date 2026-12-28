@@ -14,7 +14,7 @@
 | Resampling & DSP | `rubato`, `rustfft` | Per-device ±300 ppm drift resampling and FFT-based acoustic mark analysis |
 | Transport & TLS | `quinn` + `rustls` (TLS 1.3-only, 0-RTT disabled) | QUIC with ephemeral TLS 1.3 certificates & SHA-256 leaf fingerprint pinning (LAN-only) |
 | Discovery | `mdns-sd` | Zero-config LAN room advertisement and discovery |
-| Authentication | Vetted `X25519 + HKDF-SHA256 + HMAC-SHA256` PAKE | Bound to `(PROTOCOL_VERSION, room_id, cert_fingerprint, code)` (lean compilation over `opaque-ke`) |
+| Authentication | Custom `X25519 + HKDF-SHA256 + HMAC-SHA256` code confirmation | Bound to `(PROTOCOL_VERSION, room_id, cert_fingerprint, code)` inside fingerprint-pinned TLS; not OPAQUE or independently audited PAKE |
 | Serialization | `serde` | Control-plane and session state serialization |
 | License | `MIT OR Apache-2.0` | Matches workspace `Cargo.toml` dual license |
 

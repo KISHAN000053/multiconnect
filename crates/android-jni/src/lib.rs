@@ -315,6 +315,14 @@ mod tests {
     use multiconnect_transport::opus_codec::OpusEncoder;
 
     #[test]
+    fn direct_guest_connect_rejects_non_lan_before_network_setup() {
+        for addr in ["127.0.0.1:5000", "192.0.2.1:5000", "192.168.1.1:0", "[fe80::1]:5000"] {
+            assert!(matches!(GuestTransportHandle::connect(addr.parse().unwrap(), [2; 32], [1; 16], "12345678"),
+                Err(BridgeError::InvalidParam("host must be an allowed LAN address"))));
+        }
+    }
+
+    #[test]
     fn qr_invite_parse_valid_and_rejects_bad_inputs() {
         let now = 1_700_000_000_u64;
         let invite = OfflineInvite::new(
