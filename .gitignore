@@ -16,6 +16,9 @@ build/
 *.aab
 *.ap_
 local.properties
+android/app/src/main/jniLibs/**/libmulticonnect_android_jni.so
+android/app/src/main/assets/third-party/opus-COPYING.txt
+packaging/__pycache__/
 
 # macOS
 .DS_Store
