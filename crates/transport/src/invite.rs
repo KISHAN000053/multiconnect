@@ -227,6 +227,19 @@ impl OfflineInvite {
             let (k, v) = part
                 .split_once('=')
                 .ok_or(InviteError::InvalidField("kv"))?;
+            let already_seen = match k {
+                "v" => version.is_some(),
+                "room" => room_id.is_some(),
+                "addr" => addr.is_some(),
+                "pin" => pin.is_some(),
+                "code" => code.is_some(),
+                "exp" => expires_at.is_some(),
+                "host" => host_name.is_some(),
+                _ => return Err(InviteError::InvalidField("unknown")),
+            };
+            if already_seen {
+                return Err(InviteError::InvalidField("duplicate"));
+            }
             match k {
                 "v" => {
                     let parsed: u8 = v.parse().map_err(|_| InviteError::InvalidField("v"))?;
@@ -285,6 +298,7 @@ pub struct RoomAdmissionLimiter {
     max_attempts: u32,
     window_secs: u64,
     attempts: HashMap<IpAddr, (u32, u64)>,
+    room_attempts: (u32, u64),
 }
 
 impl RoomAdmissionLimiter {
@@ -294,6 +308,7 @@ impl RoomAdmissionLimiter {
             max_attempts: max_attempts.max(1),
             window_secs: window_secs.max(1),
             attempts: HashMap::new(),
+            room_attempts: (0, 0),
         }
     }
 
@@ -309,28 +324,43 @@ impl RoomAdmissionLimiter {
         if self.locked {
             return Err(InviteError::RoomLocked);
         }
+        self.expire_windows(now_unix_secs);
+        let room_limit = self.max_attempts.saturating_mul(4);
+        if self.room_attempts.0 >= room_limit {
+            return Err(InviteError::RateLimited {
+                retry_after_secs: self.window_secs
+                    - now_unix_secs.saturating_sub(self.room_attempts.1),
+            });
+        }
         if let Some(&(count, window_start)) = self.attempts.get(&peer_ip) {
-            let elapsed = now_unix_secs.saturating_sub(window_start);
-            if elapsed < self.window_secs {
-                if count >= self.max_attempts {
-                    return Err(InviteError::RateLimited {
-                        retry_after_secs: self.window_secs - elapsed,
-                    });
-                }
-            } else {
-                self.attempts.remove(&peer_ip);
+            if count >= self.max_attempts {
+                return Err(InviteError::RateLimited {
+                    retry_after_secs: self.window_secs - now_unix_secs.saturating_sub(window_start),
+                });
             }
         }
         Ok(())
     }
 
-    pub fn record_failure(&mut self, peer_ip: IpAddr, now_unix_secs: u64) {
-        let entry = self.attempts.entry(peer_ip).or_insert((0, now_unix_secs));
-        if now_unix_secs.saturating_sub(entry.1) >= self.window_secs {
-            *entry = (1, now_unix_secs);
-        } else {
-            entry.0 = entry.0.saturating_add(1);
+    fn expire_windows(&mut self, now: u64) {
+        self.attempts
+            .retain(|_, (_, start)| now.saturating_sub(*start) < self.window_secs);
+        if now.saturating_sub(self.room_attempts.1) >= self.window_secs {
+            self.room_attempts = (0, now);
         }
+    }
+
+    pub fn record_failure(&mut self, peer_ip: IpAddr, now_unix_secs: u64) {
+        self.expire_windows(now_unix_secs);
+        if self.room_attempts.0 >= self.max_attempts.saturating_mul(4) {
+            return;
+        }
+        if self.room_attempts.0 == 0 {
+            self.room_attempts.1 = now_unix_secs;
+        }
+        self.room_attempts.0 += 1;
+        let entry = self.attempts.entry(peer_ip).or_insert((0, now_unix_secs));
+        entry.0 = entry.0.saturating_add(1);
     }
 
     pub fn clear_peer(&mut self, peer_ip: IpAddr) {
@@ -445,6 +475,50 @@ mod tests {
             OfflineInvite::parse_qr_string(&qr, now + INVITE_TTL_SECS),
             Err(InviteError::Expired { .. })
         ));
+    }
+
+    #[test]
+    fn duplicate_invite_fields_are_rejected() {
+        let now = 1_700_000_000;
+        let invite = OfflineInvite::new(
+            [1; 16],
+            "192.168.1.42:5000".parse().unwrap(),
+            [2; 32],
+            "12345678".into(),
+            now,
+            "Host",
+        )
+        .unwrap();
+        let qr = invite.to_qr_string().unwrap();
+        for field in qr.split('|').skip(1) {
+            assert_eq!(
+                OfflineInvite::parse_qr_string(&format!("{qr}|{field}"), now),
+                Err(InviteError::InvalidField("duplicate"))
+            );
+        }
+    }
+
+    #[test]
+    fn room_limit_is_shared_and_expiry_prunes_peer_windows() {
+        let mut limiter = RoomAdmissionLimiter::new(2, 60);
+        for i in 1..=8 {
+            let peer = IpAddr::V4(Ipv4Addr::new(192, 168, 1, i));
+            assert!(limiter.check_allowed(peer, 100).is_ok());
+            limiter.record_failure(peer, 100);
+            limiter.clear_peer(peer);
+        }
+        let next = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 99));
+        assert!(matches!(
+            limiter.check_allowed(next, 101),
+            Err(InviteError::RateLimited { .. })
+        ));
+        limiter.record_failure(next, 101);
+        assert!(limiter.attempts.is_empty());
+        assert!(limiter.check_allowed(next, 160).is_ok());
+        limiter.record_failure(next, 160);
+        assert_eq!(limiter.attempts.len(), 1);
+        assert!(limiter.check_allowed(next, 220).is_ok());
+        assert!(limiter.attempts.is_empty());
     }
 
     #[test]

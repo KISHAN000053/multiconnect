@@ -4,7 +4,7 @@ use multiconnect_core::resampler::{DriftController, LinearDriftResampler, TYPICA
 use multiconnect_core::session::SessionState;
 use multiconnect_transport::auth::{PakeContext, PakeKeypair, PakeTranscript, verify_proof_ct};
 use multiconnect_transport::control::{read_control_msg, write_control_msg, ControlEnvelope, ControlMessage};
-use multiconnect_transport::invite::OfflineInvite;
+use multiconnect_transport::invite::{validate_lan_socket_addr, OfflineInvite};
 use multiconnect_transport::opus_codec::{OpusDecoder, OpusError};
 use multiconnect_transport::quic::{recv_media_datagram, QuicError, QuicGuestEndpoint};
 use quinn::Connection;
@@ -289,6 +289,8 @@ impl GuestTransportHandle {
         room_id: [u8; 16],
         code: &str,
     ) -> Result<Self, BridgeError> {
+        validate_lan_socket_addr(server_addr)
+            .map_err(|_| BridgeError::InvalidParam("host must be an allowed LAN address"))?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()

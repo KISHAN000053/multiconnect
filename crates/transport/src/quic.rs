@@ -43,6 +43,12 @@ fn ensure_crypto_provider() {
 
 fn build_transport_config() -> TransportConfig {
     let mut cfg = TransportConfig::default();
+    // The current protocol needs one bidirectional control stream and datagrams.
+    // Keep a small allowance for control streams, but bound per-peer receive memory.
+    cfg.max_concurrent_bidi_streams(4u32.into());
+    cfg.max_concurrent_uni_streams(0u32.into());
+    cfg.stream_receive_window((64 * 1024u32).into());
+    cfg.receive_window((256 * 1024u32).into());
     cfg.datagram_receive_buffer_size(Some(256 * 1024));
     cfg.datagram_send_buffer_size(256 * 1024);
     cfg

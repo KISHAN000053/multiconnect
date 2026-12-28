@@ -71,7 +71,7 @@ Instead of forcing users to measure distances with a tape measure or configure I
 
 ### Zero-Cloud LAN-Only Security
 Every session stays strictly on your local network (home Wi-Fi, dorm router, or phone hotspot):
-- **OPAQUE PAKE authentication**: Room join codes never cross the network in plaintext; authentication uses password-authenticated key exchange (`opaque-ke`).
+- **Pinned-TLS room authentication**: The current custom X25519/HKDF/HMAC code-confirmation exchange runs inside fingerprint-pinned TLS. This is not OPAQUE or an independently audited PAKE. Use trusted QR invites; an 8-digit code is not a high-entropy credential.
 - **Ephemeral TLS 1.3**: Self-signed, session-scoped certificates pinned via an offline QR code or short room code — no certificate authorities, no internet access required.
 
 ### Platform-Native `SourceAdapter`s

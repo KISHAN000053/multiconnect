@@ -2,7 +2,7 @@ name: MultiConnect CI
 
 on:
   push:
-    branches: ["main", "multiconnect-build"]
+    branches: ["main", "multiconnect-build", "fix/room-validation"]
   pull_request:
     branches: ["main", "multiconnect-build"]
 

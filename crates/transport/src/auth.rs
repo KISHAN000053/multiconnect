@@ -1,16 +1,13 @@
 //! Authentication, ephemeral TLS 1.3 certificate pinning, PAKE, and admission state machine.
 //!
-//! ## PAKE Choice
-//! We use a vetted **X25519 + HKDF-SHA256 + HMAC-SHA256** balanced PAKE bound to
-//! `(PROTOCOL_VERSION, room_id, cert_fingerprint_sha256, 8-digit code)` running inside the
-//! fingerprint-pinned TLS 1.3 control stream. Compared to `opaque-ke`, this avoids heavy generic
-//! cipher-suite plumbing while providing:
-//! 1. Ephemeral forward secrecy via fresh X25519 keypairs per admission attempt.
-//! 2. Explicit domain separation binding the 8-digit code to the room, protocol version, and
-//!    server TLS certificate SHA-256 fingerprint (preventing cross-room/cross-cert relay).
-//! 3. Constant-time mutual key-confirmation (`subtle::ConstantTimeEq`) + strict rate limiting.
+//! The existing wire protocol uses a custom X25519 + HKDF-SHA256 + HMAC-SHA256
+//! code-confirmation exchange inside fingerprint-pinned TLS 1.3.
+//! This is not OPAQUE or an independently audited password-authenticated protocol.
+//! The code protects admission only within the trusted, pinned-TLS design.
 
-use crate::invite::{parse_8digit_code, InviteError, RoomAdmissionLimiter, INVITE_TTL_SECS};
+use crate::invite::{
+    parse_8digit_code, validate_host_name, InviteError, RoomAdmissionLimiter, INVITE_TTL_SECS,
+};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
 use multiconnect_core::protocol::PROTOCOL_VERSION;
@@ -26,6 +23,7 @@ use thiserror::Error;
 use x25519_dalek::{PublicKey, StaticSecret};
 
 pub const RECONNECT_GRANT_TTL_SECS: u64 = 30;
+pub const MAX_ROOM_GUESTS: usize = 16;
 const PAKE_DOMAIN: &[u8] = b"multiconnect-pake-v1";
 
 type HmacSha256 = Hmac<Sha256>;
@@ -185,6 +183,9 @@ impl PakeKeypair {
         let clean_code = parse_8digit_code(code)?;
         let peer_pk = PublicKey::from(peer_public);
         let shared = self.secret.diffie_hellman(&peer_pk);
+        if !shared.was_contributory() {
+            return Err(AuthError::PakeFailed);
+        }
 
         let mut salt_hasher = Sha256::new();
         salt_hasher.update(PAKE_DOMAIN);
@@ -319,6 +320,7 @@ impl HostAdmissionManager {
         now_unix_secs: u64,
     ) -> Result<(u32, [u8; 32]), AuthError> {
         self.check_can_attempt(submission.peer_ip, now_unix_secs)?;
+        validate_host_name(&submission.guest_name)?;
         let ctx = PakeContext {
             room_id: self.room_id,
             cert_fingerprint: self.cert_fingerprint,
@@ -329,16 +331,35 @@ impl HostAdmissionManager {
             client_nonce: submission.client_nonce,
             host_nonce: host_kp.nonce,
         };
-        let (expected_client_proof, host_proof) =
-            host_kp.derive_proofs(submission.client_public, transcript, ctx, &self.active_code)?;
-        if verify_proof_ct(&expected_client_proof, &submission.client_proof).is_err() {
-            self.limiter
-                .record_failure(submission.peer_ip, now_unix_secs);
-            return Err(AuthError::PakeFailed);
-        }
+        let proof = host_kp
+            .derive_proofs(submission.client_public, transcript, ctx, &self.active_code)
+            .and_then(|(expected, host)| {
+                verify_proof_ct(&expected, &submission.client_proof)?;
+                Ok(host)
+            });
+        let host_proof = match proof {
+            Ok(host) => host,
+            Err(err) => {
+                self.limiter
+                    .record_failure(submission.peer_ip, now_unix_secs);
+                return Err(err);
+            }
+        };
         self.limiter.clear_peer(submission.peer_ip);
+        self.guests.retain(|_, rec| {
+            !matches!(
+                rec.state,
+                GuestAdmissionState::Rejected | GuestAdmissionState::Kicked
+            )
+        });
+        if self.guests.len() >= MAX_ROOM_GUESTS {
+            return Err(AuthError::HostRejected("room capacity reached".to_string()));
+        }
         let guest_id = self.next_guest_id;
-        self.next_guest_id = self.next_guest_id.saturating_add(1);
+        self.next_guest_id = self
+            .next_guest_id
+            .checked_add(1)
+            .ok_or_else(|| AuthError::HostRejected("guest identifiers exhausted".to_string()))?;
         self.guests.insert(
             guest_id,
             GuestRecord {
@@ -394,6 +415,9 @@ impl HostAdmissionManager {
     }
 
     pub fn issue_reconnect_grant(&mut self, guest_id: u32, now_unix_secs: u64) -> ReconnectGrant {
+        self.reconnect_grants.retain(|_, grant| {
+            grant.guest_id != guest_id && grant.expires_at_unix_secs > now_unix_secs
+        });
         let mut token = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut token);
         let grant = ReconnectGrant {
@@ -431,6 +455,13 @@ impl HostAdmissionManager {
         Ok(self.issue_reconnect_grant(grant.guest_id, now_unix_secs))
     }
 
+    /// Removes a disconnected guest when the caller does not support reconnect.
+    pub fn forget_guest(&mut self, guest_id: u32) {
+        self.guests.remove(&guest_id);
+        self.reconnect_grants
+            .retain(|_, grant| grant.guest_id != guest_id);
+    }
+
     pub fn guest_state(&self, guest_id: u32) -> Option<GuestAdmissionState> {
         self.guests.get(&guest_id).map(|g| g.state)
     }
@@ -439,6 +470,82 @@ impl HostAdmissionManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refuses_invalid_peer_key_and_counts_failed_attempt() {
+        let now = 1_700_000_000;
+        let mut mgr = HostAdmissionManager::new([1; 16], [2; 32], "12345678".into(), now).unwrap();
+        let host = PakeKeypair::generate();
+        let peer = "192.168.1.50".parse().unwrap();
+        for _ in 0..5 {
+            assert_eq!(
+                mgr.verify_pake_and_queue(
+                    GuestPakeSubmission {
+                        peer_ip: peer,
+                        guest_name: "Test".into(),
+                        client_public: [0; 32],
+                        client_nonce: [0; 16],
+                        client_proof: [0; 32],
+                    },
+                    &host,
+                    now
+                )
+                .unwrap_err(),
+                AuthError::PakeFailed
+            );
+        }
+        assert!(matches!(
+            mgr.check_can_attempt(peer, now),
+            Err(AuthError::Invite(InviteError::RateLimited { .. }))
+        ));
+        assert!(mgr.guests.is_empty());
+    }
+
+    #[test]
+    fn guest_records_are_bounded_and_disconnection_releases_capacity() {
+        let now = 1_700_000_000;
+        let ctx = PakeContext {
+            room_id: [1; 16],
+            cert_fingerprint: [2; 32],
+        };
+        let mut mgr =
+            HostAdmissionManager::new(ctx.room_id, ctx.cert_fingerprint, "12345678".into(), now)
+                .unwrap();
+        let host = PakeKeypair::generate();
+        let client = PakeKeypair::generate();
+        let transcript = PakeTranscript {
+            client_public: client.public,
+            host_public: host.public,
+            client_nonce: client.nonce,
+            host_nonce: host.nonce,
+        };
+        let (client_proof, _) = client
+            .derive_proofs(host.public, transcript, ctx, "12345678")
+            .unwrap();
+        let submission = GuestPakeSubmission {
+            peer_ip: "192.168.1.50".parse().unwrap(),
+            guest_name: "Test".into(),
+            client_public: client.public,
+            client_nonce: client.nonce,
+            client_proof,
+        };
+        for _ in 0..MAX_ROOM_GUESTS {
+            mgr.verify_pake_and_queue(submission.clone(), &host, now)
+                .unwrap();
+        }
+        assert!(matches!(
+            mgr.verify_pake_and_queue(submission.clone(), &host, now),
+            Err(AuthError::HostRejected(_))
+        ));
+        let grant = mgr.approve_guest(1, now).unwrap();
+        mgr.forget_guest(1);
+        assert_eq!(
+            mgr.redeem_reconnect_grant(grant.token, now).unwrap_err(),
+            AuthError::InvalidReconnectGrant
+        );
+        assert!(mgr.verify_pake_and_queue(submission, &host, now).is_ok());
+        assert_eq!(mgr.guests.len(), MAX_ROOM_GUESTS);
+    }
 
     #[test]
     fn pake_and_reconnect_grant_lifecycle() {
