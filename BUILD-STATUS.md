@@ -38,3 +38,29 @@
 - The desktop QR is now generated from the complete invite payload using a real QR encoder rather than the previous deterministic placeholder matrix.
 - Verified in this checkout: desktop clippy/tests `9/9`; Android JNI clippy/tests `3/3`; workspace tests `33/33`; capture tests `12/12`; Android Gradle debug compile with Temurin JDK 17; macOS ad-hoc `.app.zip` packaging.
 - Not verified: native Android `.so` inside an APK, a real-device join, captured movie audio, picture-to-sound latency, speaker-to-speaker offset, source-app compatibility, or WAN-blocked packet capture. Do not read this checkpoint as an acoustic or real-device result.
+
+## Android CI gate
+
+The Android job is not proof of a native APK unless both target JNI
+libraries are packaged and verified. Earlier run 51656184080 marked
+Android green after skipping NDK/Gradle. This branch makes the APK step
+mandatory and validates the included ELF ABI headers and Opus notice.
+
+Repeatable developer path (JDK 17, Gradle 8.9, Android SDK platform 35,
+build-tools 34.0.0, NDK 27.0.12077973, CMake, Python 3, Rust, curl):
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi
+cargo install cargo-ndk --version 4.1.2 --locked
+export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/27.0.12077973"
+packaging/build-android.sh debug
+# or packaging/build-android.sh release (unsigned)
+```
+
+Install the SDK/NDK through Android Studio/SDK Manager with its required
+license acceptance first. The script downloads the upstream Opus 1.6.1
+source with the published SHA-256 check and builds static copies for both
+ABIs rather than linking host libopus. A successful run verifies the APK
+and prints its digest; CI must upload the debug artifact or fail. The
+Android build still does not prove a physical phone can join or play audio;
+real device networking, capture, and acoustic tests remain separate gates.
